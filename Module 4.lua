@@ -26,6 +26,7 @@ local cachedCharParts = {}
 local origPartCollide = setmetatable({}, { __mode = "k" })
 local charCacheConns = {}
 local inputFreezeApplied = false
+local inputFreezeAutoRotate = nil
 
 local function enforceMovementRelativeRotation()
     if UserGameSettings and UserGameSettings.RotationType ~= Enum.RotationType.MovementRelative then
@@ -146,6 +147,9 @@ local function syncHumanoidInputLock(lockActive)
         if myHum.JumpPower > 0 then S.defaultJumpPower = myHum.JumpPower end
         if myHum.JumpHeight > 0 then S.defaultJumpHeight = myHum.JumpHeight end
 
+        if not inputFreezeApplied then
+            inputFreezeAutoRotate = myHum.AutoRotate
+        end
         inputFreezeApplied = true
         if myHum.Sit then myHum.Sit = false end
         if myHum.AutoRotate ~= false then myHum.AutoRotate = false end
@@ -160,7 +164,11 @@ local function syncHumanoidInputLock(lockActive)
         end)
     elseif inputFreezeApplied then
         inputFreezeApplied = false
-        if myHum.AutoRotate ~= true then myHum.AutoRotate = true end
+        -- Restore the AutoRotate value the humanoid had before the lock.
+        local restoreAutoRotate = inputFreezeAutoRotate
+        inputFreezeAutoRotate = nil
+        if restoreAutoRotate == nil then restoreAutoRotate = true end
+        if myHum.AutoRotate ~= restoreAutoRotate then myHum.AutoRotate = restoreAutoRotate end
         pcall(function()
             local defJP = S.defaultJumpPower or 50
             local defJH = S.defaultJumpHeight or 7.2
@@ -264,6 +272,7 @@ end
 
 track(S.player.CharacterAdded:Connect(function(newChar)
     inputFreezeApplied = false
+    inputFreezeAutoRotate = nil
     bindCharacterParts(newChar)
     S.flyAnchorPos = nil
     if F.resetJumpTouchState then pcall(F.resetJumpTouchState) end

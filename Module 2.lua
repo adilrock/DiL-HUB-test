@@ -668,7 +668,7 @@ icon.MouseButton1Click:Connect(function()
 end)
 
 F.TrackConn(Svc.UIS.InputBegan:Connect(function(input, gpe)
-    if not gpe and input.KeyCode == Enum.KeyCode.RightControl then
+    if not gpe and not Svc.UIS:GetFocusedTextBox() and input.KeyCode == Enum.KeyCode.RightControl then
         if main.Visible then
             main.Visible = false
             hideIconFallback()

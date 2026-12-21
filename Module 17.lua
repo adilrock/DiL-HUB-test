@@ -138,7 +138,7 @@ local function onLocalPlayerIdled()
     end
 end
 
-syncAfkSignalGuards = function(enable)
+syncAfkSignalGuards = function(enable, skipSignal)
     if afkState.ownIdleConn then
         pcall(function() afkState.ownIdleConn:Disconnect() end)
         afkState.ownIdleConn = nil
@@ -183,7 +183,7 @@ syncAfkSignalGuards = function(enable)
     end
 
     if enable and Hub.Alive ~= false then
-        if afkState.fireSig then
+        if not skipSignal and afkState.fireSig then
             pcall(afkState.fireSig, Svc.UIS.WindowFocused)
         end
         afkState.ownIdleConn = S.player.Idled:Connect(onLocalPlayerIdled)
@@ -345,7 +345,8 @@ task.spawn(function()
             guardSyncCounter = guardSyncCounter + 1
             if guardSyncCounter >= 15 then
                 guardSyncCounter = 0
-                syncAfkSignalGuards(true)
+                -- Re-apply guards only. Do not fire WindowFocused again here.
+                syncAfkSignalGuards(true, true)
             end
 
             local idleElapsed = os.clock() - afkState.lastRealTick

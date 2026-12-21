@@ -467,7 +467,7 @@ fcTpHereBtn.MouseButton1Click:Connect(function()
 end)
 
 track(Svc.UIS.InputBegan:Connect(function(input, gpe)
-    if not gpe and input.KeyCode == Enum.KeyCode.F and Svc.UIS:IsKeyDown(Enum.KeyCode.LeftAlt) then
+    if not gpe and input.KeyCode == Enum.KeyCode.F and Svc.UIS:IsKeyDown(Enum.KeyCode.LeftAlt) and not Svc.UIS:GetFocusedTextBox() then
         setFreecamState(not S.freecamEnabled)
         return
     end
