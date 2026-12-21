@@ -69,6 +69,7 @@ fcBarStroke.Color = THEME.PRIMARY
 fcBarStroke.Thickness = 1.2
 F.makeDraggable(fcBar, fcBar)
 UI.fcBar = fcBar
+UI.freecamHud = fcBar
 
 local fcTitle = Instance.new("TextLabel", fcBar)
 fcTitle.Size = UDim2.new(0, 44, 1, 0)
@@ -145,6 +146,7 @@ mobileFcGui.Name = F.randomString(9)
 mobileFcGui.Size = UDim2.new(1, 0, 1, 0)
 mobileFcGui.BackgroundTransparency = 1
 mobileFcGui.Visible = false
+UI.freecamGui = mobileFcGui
 
 local joyBase = Instance.new("Frame", mobileFcGui)
 joyBase.Size = UDim2.new(0, 112, 0, 112)

@@ -211,10 +211,13 @@ local function pushHistoryWithSmartEviction(entry)
     table.insert(S.allChatHistory, entry)
 end
 
+local DUP_CROSS_SOURCE_WINDOW = 0.45
+
 local function isDuplicateMessage(uid, cleanMsg, msgId)
     local now = os.clock()
+    local hasId = (type(msgId) == "string" and msgId ~= "")
 
-    if type(msgId) == "string" and msgId ~= "" then
+    if hasId then
         if seenMessageIds[msgId] then
             return true
         end
@@ -230,10 +233,19 @@ local function isDuplicateMessage(uid, cleanMsg, msgId)
 
     local norm = cleanMsg:lower():gsub("%s+", " ")
     local prev = recentSpeakerHashes[uid]
-    if prev and prev.norm == norm and (now - prev.tick) <= 1.15 then
-        return true
+    if prev and prev.norm == norm and (now - prev.tick) <= DUP_CROSS_SOURCE_WINDOW then
+        -- Without an ID: same text from the same speaker arrived from another
+        -- chat source a moment ago. Suppress it.
+        if not hasId then
+            return true
+        end
+        -- With an ID: suppress only when the copy that arrived first had no ID.
+        -- Two different IDs with the same text are real repeated messages.
+        if not prev.hadId then
+            return true
+        end
     end
-    recentSpeakerHashes[uid] = { norm = norm, tick = now }
+    recentSpeakerHashes[uid] = { norm = norm, tick = now, hadId = hasId }
     return false
 end
 

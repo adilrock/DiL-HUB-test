@@ -140,8 +140,8 @@ end
 
 F.setESPState = function(state)
     S.espEnabled = (state == true)
-    if UI.espToggleBtn then
-        UI.espToggleBtn.Text = F.formatToggleText("ESP Player", S.espEnabled)
+    if UI.espBtn then
+        UI.espBtn.Text = F.formatToggleText("👁️ ESP Player", S.espEnabled)
     end
     F.updateESP()
 end
@@ -149,7 +149,8 @@ end
 task.spawn(function()
     while (Hub.Alive ~= false) and task.wait(0.35) do
         if S.espEnabled then
-            F.updateESP()
+            -- Keep the loop alive if one update throws an error.
+            pcall(F.updateESP)
         end
     end
 end)

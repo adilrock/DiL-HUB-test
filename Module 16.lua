@@ -889,7 +889,7 @@ local function isOnHubUiOnly(x, y, isVp)
   local vpArea = math.max(1, vp.X * vp.Y)
   local maxA, zoneLimit = vpArea * 0.65, vpArea * 0.04
   if typeof(UI.gui) == "Instance" and isPointInHubGui(UI.gui, sx, sy, maxA, zoneLimit, 1) then return true end
-  if typeof(UI.freecamGui) == "Instance" and isPointInHubGui(UI.freecamGui, sx, sy, maxA, zoneLimit, 1) then return true end
+  if typeof(UI.freecamGui) == "Instance" and UI.freecamGui.Visible == true and isPointInHubGui(UI.freecamGui, sx, sy, maxA, zoneLimit, 1) then return true end
   return false, sx, sy, maxA, zoneLimit
 end
 
@@ -1252,12 +1252,12 @@ local function tryFireOverlayBillboardBtn(chr)
         local sig = sigOrder[i]
         local okC, cs = pcall(getConns, sig)
         if okC and type(cs) == "table" and #cs > 0 then
-          return fireSignalWithSpoof(sig)
+          return fireSignalWithSpoof(sig, S.player)
         end
       end
     end
-    local f1 = fireSignalWithSpoof(btn.Activated)
-    local f2 = fireSignalWithSpoof(btn.MouseButton1Click)
+    local f1 = fireSignalWithSpoof(btn.Activated, S.player)
+    local f2 = fireSignalWithSpoof(btn.MouseButton1Click, S.player)
     return f1 or f2
   end
   return false
@@ -2074,6 +2074,8 @@ end)
 
 local function restoreFpsBoost()
   S.fpsBoosted, st.lastPos, st.engSaved = false, nil, false
+  st.sweepToken = (st.sweepToken or 0) + 1
+  st.busy = false
   table.clear(st.queue); table.clear(st.queued); table.clear(st.done); table.clear(st.dead); table.clear(st.objSeen)
   for chr in pairs(st.culled) do
     if chr and chr.Parent ~= nil then
@@ -2161,19 +2163,31 @@ if MatService then track(MatService.DescendantAdded:Connect(onStreamedInst)) end
 if SoundSvc then track(SoundSvc.DescendantAdded:Connect(onStreamedInst)) end
 
 F.togglePotatoFps = function()
-  if st.busy then return end
   if S.fpsBoosted then
+    -- Turning OFF is allowed even while the first sweep is still running.
+    -- restoreFpsBoost bumps sweepToken; the sweep task stops at its next check.
     restoreFpsBoost()
     if F.Notify then F.Notify("Potato Boost OFF", "Tekstur, langit & avatar dikembalikan ke normal!", 2.2) end
     return
   end
+  if st.busy then return end
   st.busy = true; st.purged, st.foliage, st.acc = 0, 0, 0
   local memBefore = getMemMb()
   if not S.fullbrightEnabled and S.origLighting then S.origLighting.GlobalShadows = Svc.Lighting.GlobalShadows end
   S.fpsBoosted = true; syncFpsBtn()
+  st.sweepToken = (st.sweepToken or 0) + 1
+  local sweepToken = st.sweepToken
   task.spawn(function()
+    local function sweepAborted()
+      return Hub.Alive == false or not S.fpsBoosted or st.sweepToken ~= sweepToken
+    end
+    local function stopSweep()
+      if st.sweepToken == sweepToken then st.busy = false end
+    end
     applyEngSettings(true)
+    if sweepAborted() then stopSweep(); return end
     for _, p in ipairs(Svc.Players:GetPlayers()) do
+      if sweepAborted() then stopSweep(); return end
       if isOtherPlr(p) then bindPlrTracker(p); if p.Character then stripOtherChar(p.Character, false) end end
     end
     local memo = {}
@@ -2181,14 +2195,17 @@ F.togglePotatoFps = function()
     sweepCamRig()
     local list = Svc.Workspace:GetDescendants()
     for idx = 1, #list do
+      if sweepAborted() then stopSweep(); return end
       if idx % 900 == 0 then
         memo = {}; task.wait()
-        if Hub.Alive == false or not S.fpsBoosted then st.busy = false; return end
+        if sweepAborted() then stopSweep(); return end
       end
       optimizeInst(list[idx], memo, false)
     end
     st.lastPos = getRefPos(); pcall(updateCrowdCull)
-    task.wait(0.25); pcall(collectgarbage, "collect"); task.wait(0.15); st.busy = false
+    task.wait(0.25); pcall(collectgarbage, "collect"); task.wait(0.15)
+    if st.sweepToken ~= sweepToken then return end
+    st.busy = false
     if Hub.Alive ~= false and S.fpsBoosted then
       syncFpsBtn()
       if #st.queue > 0 then startDrainWorker() end

@@ -60,18 +60,13 @@ end
 
 chatSpyBtn.MouseButton1Click:Connect(function()
   local nextVis = not (S.chatSpyVisible == true)
-  if F.setChatSpyVisible then
-    F.setChatSpyVisible(nextVis)
-  elseif F.toggleChatSpy then
-    F.toggleChatSpy()
-  else
-    S.chatSpyVisible = nextVis
-    if UI.chatWindow then
-      UI.chatWindow.Visible = nextVis
-      if nextVis and F.clampGuiToViewport then F.clampGuiToViewport(UI.chatWindow) end
+  S.chatSpyVisible = nextVis
+  if UI.chatWindow then
+    UI.chatWindow.Visible = nextVis
+    if nextVis then
+      if F.clampGuiToViewport then pcall(F.clampGuiToViewport, UI.chatWindow) end
+      if F.rebuildChatDisplay then pcall(F.rebuildChatDisplay) end
     end
-    if nextVis and F.refreshChatDisplay then pcall(F.refreshChatDisplay)
-    elseif nextVis and F.rebuildChatDisplay then pcall(F.rebuildChatDisplay) end
   end
   syncChatSpyBtn()
 end)
@@ -503,7 +498,7 @@ track(Svc.RunService.Heartbeat:Connect(function()
     if hum.FloorMaterial ~= Enum.Material.Air then
       lastKnownGroundedCF = upright
       lastKnownAliveCF = upright
-    elseif hrp.AssemblyLinearVelocity.Y > -110 or S.airWalkEnabled or S.freecamEnabled or S.freezeEnabled then
+    elseif hrp.AssemblyLinearVelocity.Y > -110 or S.airwalkEnabled or S.freecamEnabled or S.freezeEnabled then
       lastKnownAliveCF = upright
     end
   end
@@ -986,6 +981,13 @@ local function bindResizableWindow(slotKey, win, cfg)
     expandTw = nil
   }
 
+  local function notifyResize()
+    if type(cfg.onResize) == "function" then
+      pcall(cfg.onResize, st.w, st.h)
+    end
+  end
+  notifyResize()
+
   local savedPos = decodePosition(entry)
   if savedPos then
     win.Position = savedPos
@@ -1053,6 +1055,7 @@ local function bindResizableWindow(slotKey, win, cfg)
           activeResizeLocks = math.max(0, activeResizeLocks - 1)
         end
         entry.w, entry.h = st.w, st.h
+        notifyResize()
         local enc = encodePosition(win.Position)
         entry.xs, entry.xo, entry.ys, entry.yo = enc.xs, enc.xo, enc.ys, enc.yo
         if slotKey == "chat" and F.rebuildChatDisplay then
@@ -1251,6 +1254,9 @@ do
         minH = 170, maxH = 520,
         hasBarMinimize = true,
         expandDur = 0.22,
+        onResize = function(w, h)
+          if F.setChatWindowSize then pcall(F.setChatWindowSize, w, h) end
+        end,
         isMinimized = function() return S.chatMinimized == true end
       })
     end
@@ -1261,6 +1267,9 @@ do
         minH = 275, maxH = 520,
         hasBarMinimize = true,
         expandDur = 0.24,
+        onResize = function(w, h)
+          if F.setInspectWindowSize then pcall(F.setInspectWindowSize, w, h) end
+        end,
         isMinimized = function() return S.inspectMinimized == true end
       })
     end

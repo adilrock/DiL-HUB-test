@@ -537,8 +537,8 @@ local function getOrCreatePlayerRow(p)
                     pcall(F.clampGuiToViewport, UI.chatWindow)
                 end
             end
-            if UI.chatSpyToggleBtn then
-                UI.chatSpyToggleBtn.Text = F.formatToggleText("💬 Chat Filter Box", true)
+            if UI.chatSpyBtn then
+                UI.chatSpyBtn.Text = F.formatToggleText("💬 Chat Filter Box", true)
             end
             if F.showChatBackground then
                 pcall(F.showChatBackground)

@@ -42,6 +42,15 @@ local MAX_CHAT_W, MAX_CHAT_H = 520, 460
 local currentChatW = isTouchDevice and 262 or 300
 local currentChatH = isTouchDevice and 176 or 210
 
+-- Called by the layout manager (Module 18) so the size stays in sync when the
+-- window is resized through the managed grip.
+F.setChatWindowSize = function(w, h)
+    w = tonumber(w)
+    h = tonumber(h)
+    if w and w > 0 then currentChatW = math.max(MIN_CHAT_W, math.floor(w)) end
+    if h and h > 0 then currentChatH = math.max(MIN_CHAT_H, math.floor(h)) end
+end
+
 local chatWindow = Instance.new("Frame", UI.gui)
 chatWindow.Name = F.randomString(10)
 chatWindow.AnchorPoint = Vector2.new(0, 0)
@@ -701,8 +710,8 @@ end)
 closeChatBtn.MouseButton1Click:Connect(function()
     S.chatSpyVisible = false
     chatWindow.Visible = false
-    if UI.chatSpyToggleBtn and F.formatToggleText then
-        UI.chatSpyToggleBtn.Text = F.formatToggleText("💬 Chat Filter Box", false)
+    if UI.chatSpyBtn and F.formatToggleText then
+        UI.chatSpyBtn.Text = F.formatToggleText("💬 Chat Filter Box", false)
     end
 end)
 

@@ -330,15 +330,39 @@ F.processCPObjectBatch = processObjectBatch
 
 F.pruneClusteredCPs = function()
     local toRemove = {}
-    for k1, cf1 in pairs(S.cpPositions) do
-        local closeCount = 0
-        for k2, cf2 in pairs(S.cpPositions) do
-            if k1 ~= k2 and (cf1.Position - cf2.Position).Magnitude < 16 then
-                closeCount = closeCount + 1
+    local keys = {}
+    for k in pairs(S.cpPositions) do
+        keys[#keys + 1] = k
+    end
+    for i = 1, #keys do
+        local k1 = keys[i]
+        local cf1 = S.cpPositions[k1]
+        local label1 = S.cpLabels and S.cpLabels[k1]
+        local score1 = tonumber(S.cpScores and S.cpScores[k1]) or 0
+        -- Never prune the summit slot or a manually recorded CP.
+        if cf1 and label1 ~= "SUMMIT" and score1 < 999 then
+            local closeCount = 0
+            local hasBetter = false
+            for j = 1, #keys do
+                local k2 = keys[j]
+                if k2 ~= k1 then
+                    local cf2 = S.cpPositions[k2]
+                    if cf2 and (cf1.Position - cf2.Position).Magnitude < 16 then
+                        closeCount = closeCount + 1
+                        local score2 = tonumber(S.cpScores and S.cpScores[k2]) or 0
+                        local num1 = tonumber(k1) or 0
+                        local num2 = tonumber(k2) or 0
+                        if score2 > score1 or (score2 == score1 and num2 < num1) then
+                            hasBetter = true
+                        end
+                    end
+                end
             end
-        end
-        if closeCount >= 2 then
-            toRemove[#toRemove + 1] = k1
+            -- Only drop a clustered CP when a higher-scored CP is nearby.
+            -- The best candidate of each cluster always survives.
+            if closeCount >= 2 and hasBetter then
+                toRemove[#toRemove + 1] = k1
+            end
         end
     end
     for i = 1, #toRemove do

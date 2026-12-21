@@ -360,8 +360,8 @@ end)
 F.setAntiAfkState = function(state, silent)
     S.antiAFK = (state == true)
     afkState.anchorPos = nil
-    if UI.afkBtn and UI.afkBtn.Parent and F.formatToggleText then
-        UI.afkBtn.Text = F.formatToggleText("Anti-AFK", S.antiAFK)
+    if UI.antiAfkBtn and UI.antiAfkBtn.Parent and F.formatToggleText then
+        UI.antiAfkBtn.Text = F.formatToggleText("💤 Anti-AFK", S.antiAFK)
     end
     syncAfkSignalGuards(S.antiAFK)
     if S.antiAFK then

@@ -110,7 +110,11 @@ local function decodeHttpJson(url, sessionCheck)
     releaseApiSlot()
     if not okFetch or type(raw) ~= "string" or raw == "" or raw:sub(1, 1) == "<" then return nil end
     local okDec, data = pcall(function() return Svc.HttpService:JSONDecode(raw) end)
-    return (okDec and type(data) == "table" and not data.errors) and data or nil
+    if not okDec or type(data) ~= "table" then return nil end
+    -- Roblox APIs can return an empty "errors" table. Only real errors are failures.
+    if type(data.errors) == "table" and #data.errors > 0 then return nil end
+    if data.errors ~= nil and type(data.errors) ~= "table" then return nil end
+    return data
 end
 
 local function fetchCatalogJson(pathAndQuery, sessionCheck)
@@ -447,7 +451,9 @@ local function fetchAssetMetadata(numId, fallbackName, sessionCheck)
         name = fallbackName or ("Asset #" .. numId), creatorName = "Roblox", hasVerified = false,
         isForSale = false, robuxPrice = nil, isLimited = false, noResellers = false, isCollectible = false
     }
-    if parsed.name then assetMetaCache[numId] = parsed end
+    -- Only cache results with a resolved price. Failed API lookups stay uncached
+    -- so the next inspect retries instead of showing a permanent "Offsale".
+    if parsed.name and parsed.priceResolved then assetMetaCache[numId] = parsed end
     return parsed
 end
 F.fetchAssetMetadata = fetchAssetMetadata
@@ -478,9 +484,13 @@ F.enrichBundleMetadata = function(bInfo, sessionCheck)
         if parsed.hasVerified then bInfo.hasVerified = true end
         bInfo.isForSale, bInfo.robuxPrice = parsed.isForSale, parsed.robuxPrice
         bInfo.isLimited, bInfo.noResellers, bInfo.isCollectible = parsed.isLimited, parsed.noResellers, parsed.isCollectible
+        -- Only mark the bundle as enriched when the price was actually resolved.
+        -- Failed API lookups stay uncached so the next inspect retries.
+        if parsed.priceResolved then
+            bInfo.enriched = true
+            bundleMetaCache[bInfo.bundleId] = bInfo
+        end
     end
-    bInfo.enriched = true
-    bundleMetaCache[bInfo.bundleId] = bInfo
     return bInfo
 end
 

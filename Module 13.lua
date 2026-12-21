@@ -23,6 +23,15 @@ local MIN_INSPECT_W, MIN_INSPECT_H = 340, 275
 local MAX_INSPECT_W, MAX_INSPECT_H = 650, 520
 local currentInspectW, currentInspectH = MIN_INSPECT_W, MIN_INSPECT_H
 
+-- Called by the layout manager (Module 18) so the size stays in sync when the
+-- window is resized through the managed grip.
+F.setInspectWindowSize = function(w, h)
+    w = tonumber(w)
+    h = tonumber(h)
+    if w and w > 0 then currentInspectW = math.max(MIN_INSPECT_W, math.floor(w)) end
+    if h and h > 0 then currentInspectH = math.max(MIN_INSPECT_H, math.floor(h)) end
+end
+
 local inspectWindow = Instance.new("Frame", UI.gui)
 inspectWindow.Name = F.randomString(10)
 inspectWindow.AnchorPoint = Vector2.new(0, 0)
