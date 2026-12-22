@@ -106,9 +106,9 @@ local function bindCamTypeSync()
   if camTypeConn then pcall(function() camTypeConn:Disconnect() end); camTypeConn = nil end
   local cam = Svc.Workspace.CurrentCamera
   if cam then
-    camTypeConn = cam:GetPropertyChangedSignal("CameraType"):Connect(function()
+    camTypeConn = track(cam:GetPropertyChangedSignal("CameraType"):Connect(function()
       task.defer(syncFreecamBtn)
-    end)
+    end))
   end
 end
 bindCamTypeSync()

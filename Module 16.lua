@@ -2082,7 +2082,8 @@ end))
 
 task.spawn(function()
   while Hub.Alive ~= false do
-    task.wait(1.4)
+    local waitSec = (st.busy or st.sweeping) and 2.8 or 1.4
+    task.wait(waitSec)
     if Hub.Alive == false then break end
     if S.fpsBoosted and not st.busy then
       pcall(updateCrowdCull)

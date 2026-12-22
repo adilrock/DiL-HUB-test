@@ -392,8 +392,19 @@ runRangeBtn.MouseButton1Click:Connect(function()
         F.Notify("Teleport OFF", "Aktifkan tombol Teleport: ON di Tab Teleport!", 2)
         return
     end
-    local startCP = tonumber(fromBox.Text) or 1
-    local endCP = tonumber(toBox.Text) or getMaxExistingCP()
+    local startCP = tonumber(fromBox.Text)
+    local endCP = tonumber(toBox.Text)
+    local maxCP = math.max(1, getMaxExistingCP() or 1)
+    if not startCP or not endCP then
+        if F.Notify then F.Notify("Auto Run Gagal", "Masukkan angka CP yang valid!", 2) end
+        return
+    end
+    startCP = math.clamp(math.floor(startCP), 1, maxCP)
+    endCP = math.clamp(math.floor(endCP), 1, maxCP)
+    if startCP == endCP then
+        if F.Notify then F.Notify("Auto Run Gagal", "Rentang CP tidak valid!", 2) end
+        return
+    end
     S.isAutoSequencing = true
     task.spawn(function()
         local stepDir = (startCP <= endCP) and 1 or -1

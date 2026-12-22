@@ -470,10 +470,14 @@ do
   if mainWin then UI.mainFrame = UI.mainFrame or mainWin end
   if minIcon then UI.minIcon = UI.minIcon or minIcon end
 
+  local mainTouch = Svc.UIS.TouchEnabled and not Svc.UIS.KeyboardEnabled
+  local mainDefaultW = mainTouch and 290 or 320
+  local mainMinW = mainTouch and 240 or 265
+  local mainMaxW = mainTouch and 560 or 720
   if mainWin then
     bindResizableWindow("main", mainWin, {
-      defaultW = 320, defaultH = 395,
-      minW = 265, maxW = 720,
+      defaultW = mainDefaultW, defaultH = 395,
+      minW = mainMinW, maxW = mainMaxW,
       minH = 220, maxH = 680,
       hasBarMinimize = false,
       isMinimized = function() return false end
@@ -485,10 +489,14 @@ do
 
   task.defer(function()
     if Hub.Alive == false then return end
+    local chatTouch = Svc.UIS.TouchEnabled and not Svc.UIS.KeyboardEnabled
+    local chatDefaultW = chatTouch and 260 or 300
+    local chatMinW = chatTouch and 210 or 235
+    local chatMaxW = chatTouch and 520 or 650
     if UI.chatWindow then
       bindResizableWindow("chat", UI.chatWindow, {
-        defaultW = 300, defaultH = 230,
-        minW = 235, maxW = 650,
+        defaultW = chatDefaultW, defaultH = 230,
+        minW = chatMinW, maxW = chatMaxW,
         minH = 170, maxH = 520,
         hasBarMinimize = true,
         expandDur = 0.22,

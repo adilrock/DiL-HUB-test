@@ -9,7 +9,7 @@ env.__ldr_busy = true
 env.__ldr_tick = nowClock
 
 -- Set true to print module load details and pcall errors to the console.
-local DEBUG_MODE = true
+local DEBUG_MODE = false
 env.__dil_debug = DEBUG_MODE
 
 local GITHUB_CONFIG = {
