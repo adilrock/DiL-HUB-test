@@ -402,10 +402,12 @@ local function updateResponsiveScale()
     local minAxis = math.min(vp.X, vp.Y)
 
     if vp.Y < 520 or isTouchDevice then
-        baseResponsiveScale = math.clamp(minAxis / 460, 0.78, 0.92)
+        -- Fit the window inside narrow or short screens.
+        local fitScale = math.min((vp.X - 12) / 300, (vp.Y - 12) / 430)
+        baseResponsiveScale = math.clamp(fitScale, 0.68, 0.92)
         if not userManuallyResizedMain then
             currentMainW = 286
-            currentMainH = math.clamp(math.floor((vp.Y * 0.78) / baseResponsiveScale), MIN_MAIN_H, 360)
+            currentMainH = math.clamp(math.floor((vp.Y - 16) / baseResponsiveScale), MIN_MAIN_H, 380)
         end
     elseif minAxis < 800 then
         baseResponsiveScale = 0.95
@@ -668,7 +670,7 @@ icon.MouseButton1Click:Connect(function()
 end)
 
 F.TrackConn(Svc.UIS.InputBegan:Connect(function(input, gpe)
-    if not gpe and not Svc.UIS:GetFocusedTextBox() and input.KeyCode == Enum.KeyCode.RightControl then
+    if not gpe and not S.bindingHotkey and not Svc.UIS:GetFocusedTextBox() and F.isHotkey(input, "toggleUI") then
         if main.Visible then
             main.Visible = false
             hideIconFallback()
@@ -765,6 +767,6 @@ UI.playerPage = F.registerTab("PLAYER", 424)
 UI.tpPage = F.registerTab("TELEPORT", 504)
 UI.teleportPage = UI.tpPage
 UI.summitPage = F.registerTab("SUMMIT", 315)
-UI.miscPage = F.registerTab("MISC", 524)
+UI.miscPage = F.registerTab("MISC", 680)
 
 return true

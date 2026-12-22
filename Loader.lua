@@ -8,6 +8,10 @@ end
 env.__ldr_busy = true
 env.__ldr_tick = nowClock
 
+-- Set true to print module load details and pcall errors to the console.
+local DEBUG_MODE = true
+env.__dil_debug = DEBUG_MODE
+
 local GITHUB_CONFIG = {
     Owner = "adilrock",
     Repo = "DiL-HUB-test",
@@ -33,7 +37,8 @@ local MODULES = {
     { slot = "M15", file = "Module 15.lua", name = "Summit Tab UI" },
     { slot = "M16", file = "Module 16.lua", name = "Potato FPS Engine" },
     { slot = "M17", file = "Module 17.lua", name = "Anti-AFK & Admin Guard" },
-    { slot = "M18", file = "Module 18.lua", name = "Misc Tab UI" }
+    { slot = "M18", file = "Module 18.lua", name = "Misc Tab UI" },
+    { slot = "M19", file = "Module 19.lua", name = "Window Layout Manager" }
 }
 
 local WORKER_COUNT = 6
@@ -299,6 +304,14 @@ local okRun, fatalErr = pcall(function()
             allFreshSucceeded = false
         end
 
+        if DEBUG_MODE then
+            if slotRes.err then
+                warn(string.format("[DiL Debug] %s gagal dimuat: %s", item.slot, tostring(slotRes.err)))
+            else
+                warn(string.format("[DiL Debug] %s dimuat (%s)", item.slot, slotRes.freshOk and "fresh" or "cache"))
+            end
+        end
+
         if not slotRes.fn then
             if item.critical then
                 error(slotRes.err or ("Gagal memuat modul kritis " .. item.slot), 0)
@@ -311,6 +324,7 @@ local okRun, fatalErr = pcall(function()
             end)
             if not okExec then
                 local msg = string.format("[%s - %s] Runtime Error: %s", item.slot, item.file, tostring(execErr))
+                if DEBUG_MODE then warn("[DiL Debug] " .. msg) end
                 if item.critical then
                     error(msg, 0)
                 else

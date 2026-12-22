@@ -851,9 +851,12 @@ track(Svc.Players.PlayerRemoving:Connect(function(p)
 end))
 
 task.spawn(function()
-    while Hub.Alive ~= false and task.wait(2.5) do
+    while Hub.Alive ~= false do
+        task.wait(tpPage.Visible and 2.5 or 5.0)
+        if Hub.Alive == false then break end
         if tpPage.Visible then
-            updateDistanceLabelsOnly()
+            local okLbl, lblErr = pcall(updateDistanceLabelsOnly)
+            if not okLbl and F.debugWarn then F.debugWarn("Player list distance", lblErr) end
         end
     end
 end)

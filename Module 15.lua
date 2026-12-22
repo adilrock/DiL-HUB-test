@@ -69,17 +69,80 @@ local function renderCPGrid(maxCP)
 end
 F.renderCPGrid = renderCPGrid
 
+local MANUAL_CP_FILE = tostring(S.SAVE_FOLDER or "DiLHub_CP") .. "/ManualCP_" .. tostring(game.PlaceId or 0) .. ".json"
+
+local function saveManualCPs()
+    if type(writefile) ~= "function" then return end
+    local data = {}
+    for cpNum, cf in pairs(S.cpPositions) do
+        if S.cpPaths and S.cpPaths[cpNum] == "Manual Record" and typeof(cf) == "CFrame" then
+            data[tostring(cpNum)] = {
+                math.floor(cf.X * 100) / 100,
+                math.floor(cf.Y * 100) / 100,
+                math.floor(cf.Z * 100) / 100,
+                (S.cpLabels and S.cpLabels[cpNum]) or ("CP " .. cpNum)
+            }
+        end
+    end
+    pcall(function()
+        if type(makefolder) == "function" and type(isfolder) == "function" and not isfolder(S.SAVE_FOLDER) then
+            makefolder(S.SAVE_FOLDER)
+        end
+        writefile(MANUAL_CP_FILE, Svc.HttpService:JSONEncode(data))
+    end)
+end
+
+local function loadManualCPs()
+    if type(isfile) ~= "function" or type(readfile) ~= "function" then return end
+    pcall(function()
+        if not isfile(MANUAL_CP_FILE) then return end
+        local raw = readfile(MANUAL_CP_FILE)
+        if type(raw) ~= "string" or raw == "" then return end
+        local okDec, data = pcall(function() return Svc.HttpService:JSONDecode(raw) end)
+        if not okDec or type(data) ~= "table" then return end
+        for k, arr in pairs(data) do
+            local n = tonumber(k)
+            if n and type(arr) == "table" and #arr >= 3 then
+                local px, py, pz = tonumber(arr[1]), tonumber(arr[2]), tonumber(arr[3])
+                if px and py and pz then
+                    n = math.floor(n)
+                    if not S.cpPositions[n] then
+                        S.cpPositions[n] = CFrame.new(px, py, pz)
+                        S.cpScores[n] = 999
+                        S.cpPaths[n] = "Manual Record"
+                        S.cpLabels[n] = (arr[4] == "SUMMIT") and "SUMMIT" or ("CP " .. n)
+                    end
+                end
+            end
+        end
+    end)
+end
+
 local isScanningManual = false
 scanBtn.MouseButton1Click:Connect(function()
-    if isScanningManual or not F.scanAndCacheMapCPs then return end
+    if isScanningManual then
+        S.cpScanCancelled = true
+        return
+    end
+    if not F.scanAndCacheMapCPs then return end
     isScanningManual = true
+    S.cpScanCancelled = false
+    scanBtn.Text = "⛔ Batalkan Scan"
     if F.pruneClusteredCPs then
         pcall(F.pruneClusteredCPs)
     end
     task.spawn(function()
         local ok, maxCP, totalCached = pcall(F.scanAndCacheMapCPs)
+        local wasCancelled = (S.cpScanCancelled == true)
+        S.cpScanCancelled = false
         isScanningManual = false
+        scanBtn.Text = "🔍 Auto-Scan Map Checkpoints"
         if Hub.Alive == false or not ok then return end
+        if wasCancelled then
+            renderCPGrid(getMaxExistingCP())
+            F.Notify("Scan Dibatalkan", "Scan CP dihentikan.", 2)
+            return
+        end
         renderCPGrid(maxCP > 0 and maxCP or 10)
         if totalCached > 0 then
             F.Notify("Smart Scan Selesai", "Tersimpan " .. totalCached .. " titik CP tanpa lag!", 3)
@@ -113,6 +176,7 @@ recBtn.MouseButton1Click:Connect(function()
         if not S.cpLabels[num] then
             S.cpLabels[num] = "CP " .. num
         end
+        saveManualCPs()
         renderCPGrid(math.max(num, getMaxExistingCP()))
         recBox.Text = tostring(num + 1)
         F.Notify("CP Direkam!", "Koordinat CP " .. num .. " masuk memori (Hijau).", 2)
@@ -346,11 +410,13 @@ stopAutoBtn.MouseButton1Click:Connect(function()
     F.Notify("Auto Run", "Auto Run dihentikan!", 2)
 end)
 
+loadManualCPs()
 renderCPGrid(getMaxExistingCP())
 
 track({
     Disconnect = function()
         S.isAutoSequencing = false
+        S.cpScanCancelled = false
         if fileListFrame then fileListFrame.Visible = false end
     end
 })

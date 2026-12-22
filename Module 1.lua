@@ -150,6 +150,60 @@ pcall(function()
     end
 end)
 
+F.debugWarn = function(scope, err)
+    if env.__dil_debug then
+        warn("[DiL Debug][" .. tostring(scope) .. "] " .. tostring(err))
+    end
+end
+
+local HOTKEY_DEFAULTS = { toggleUI = "RightControl", freecam = "F", panic = "End" }
+local HOTKEY_FILE = tostring(S.SAVE_FOLDER or "DiLHub_CP") .. "/Hotkeys.json"
+S.hotkeys = {}
+for hkAction, hkName in pairs(HOTKEY_DEFAULTS) do S.hotkeys[hkAction] = hkName end
+pcall(function()
+    if type(isfile) == "function" and type(readfile) == "function" and isfile(HOTKEY_FILE) then
+        local rawHotkeys = readfile(HOTKEY_FILE)
+        if type(rawHotkeys) == "string" and rawHotkeys ~= "" then
+            local okD, data = pcall(function() return Svc.HttpService:JSONDecode(rawHotkeys) end)
+            if okD and type(data) == "table" then
+                for hkAction in pairs(HOTKEY_DEFAULTS) do
+                    if type(data[hkAction]) == "string" then
+                        local okK, kc = pcall(function() return Enum.KeyCode[data[hkAction]] end)
+                        if okK and kc then S.hotkeys[hkAction] = data[hkAction] end
+                    end
+                end
+            end
+        end
+    end
+end)
+F.getHotkey = function(action)
+    return S.hotkeys[action] or HOTKEY_DEFAULTS[action]
+end
+F.getHotkeyCode = function(action)
+    local ok, kc = pcall(function() return Enum.KeyCode[F.getHotkey(action)] end)
+    return (ok and kc) or nil
+end
+F.isHotkey = function(input, action)
+    if not input then return false end
+    local kc = F.getHotkeyCode(action)
+    return kc ~= nil and input.KeyCode == kc
+end
+F.setHotkey = function(action, keyName)
+    if not action or type(keyName) ~= "string" then return false end
+    local okK, kc = pcall(function() return Enum.KeyCode[keyName] end)
+    if not okK or not kc then return false end
+    S.hotkeys[action] = keyName
+    pcall(function()
+        if type(writefile) == "function" then
+            if type(makefolder) == "function" and type(isfolder) == "function" and not isfolder(S.SAVE_FOLDER) then
+                makefolder(S.SAVE_FOLDER)
+            end
+            writefile(HOTKEY_FILE, Svc.HttpService:JSONEncode(S.hotkeys))
+        end
+    end)
+    return true
+end
+
 F.recordOrigPartProps = function(part)
     if not part or not part:IsA("BasePart") then return nil end
     local entry = S.spoofOrigPartProps[part]
@@ -457,6 +511,8 @@ local function CleanupHub()
     S.instantEnabled = false
     S.clickTpEnabled = false
     S.espEnabled = false
+    S.bindingHotkey = nil
+    S.cpScanCancelled = false
 
     if env.__idx_spoof_v4 then
         env.__idx_spoof_v4.alive = false

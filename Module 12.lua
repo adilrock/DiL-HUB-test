@@ -30,6 +30,22 @@ local bundleMetaCache = {}
 local assetToBundleCache = {}
 local bundleComponentMap = {}
 
+local META_CACHE_TTL = 24 * 60 * 60
+local function markCacheEntry(rec)
+    if type(rec) == "table" then rec._cachedAt = os.time() end
+    return rec
+end
+local function getCacheEntry(cache, key)
+    local rec = cache[key]
+    if rec == nil then return nil end
+    if rec == false then return false end
+    if type(rec) == "table" and rec._cachedAt and (os.time() - rec._cachedAt) > META_CACHE_TTL then
+        cache[key] = nil
+        return nil
+    end
+    return rec
+end
+
 local function isValidServerPlayer(p)
     if not p then return false end
     local ok, res = pcall(function() return p.Parent ~= nil and p.Parent:IsA("Players") end)
@@ -120,13 +136,20 @@ end
 local function fetchCatalogJson(pathAndQuery, sessionCheck)
     local firstHost = useCatalogProxy and "https://catalog.roproxy.com" or "https://catalog.roblox.com"
     local secondHost = useCatalogProxy and "https://catalog.roblox.com" or "https://catalog.roproxy.com"
-    local data = decodeHttpJson(firstHost .. pathAndQuery, sessionCheck)
-    if data then return data end
-    if sessionCheck and not sessionCheck() then return nil end
-    data = decodeHttpJson(secondHost .. pathAndQuery, sessionCheck)
-    if data then
-        useCatalogProxy = (secondHost == "https://catalog.roproxy.com")
-        return data
+    for attempt = 1, 2 do
+        local data = decodeHttpJson(firstHost .. pathAndQuery, sessionCheck)
+        if data then return data end
+        if sessionCheck and not sessionCheck() then return nil end
+        data = decodeHttpJson(secondHost .. pathAndQuery, sessionCheck)
+        if data then
+            useCatalogProxy = (secondHost == "https://catalog.roproxy.com")
+            return data
+        end
+        if attempt == 1 then
+            -- Retry once for HTTP 429 / rate limit.
+            task.wait(0.6)
+            if sessionCheck and not sessionCheck() then return nil end
+        end
     end
     return nil
 end
@@ -290,9 +313,9 @@ local function batchPrefetchMetadata(ids, itemTypeEnum, targetCache, sessionChec
                                 bEntry.isForSale, bEntry.robuxPrice = parsed.isForSale, parsed.robuxPrice
                                 bEntry.isLimited, bEntry.noResellers = parsed.isLimited, parsed.noResellers
                                 bEntry.isCollectible, bEntry.enriched = parsed.isCollectible, true
-                                targetCache[idNum] = bEntry
+                                targetCache[idNum] = markCacheEntry(bEntry)
                             elseif parsed.name then
-                                targetCache[idNum] = parsed
+                                targetCache[idNum] = markCacheEntry(parsed)
                             end
                         end
                     end
@@ -346,7 +369,7 @@ local function resolveBundleForComponentAsset(assetId, preferredBundleType, sess
     numId = math.floor(numId)
     if assetToBundleCache[numId] ~= nil then
         local cachedBid = assetToBundleCache[numId]
-        return cachedBid and bundleMetaCache[cachedBid] or nil
+        return cachedBid and getCacheEntry(bundleMetaCache, cachedBid) or nil
     end
 
     local res = fetchCatalogJson(string.format("/v1/assets/%d/bundles?limit=10&sortOrder=Asc", numId), sessionCheck)
@@ -368,9 +391,10 @@ local function resolveBundleForComponentAsset(assetId, preferredBundleType, sess
         local bId = tonumber(chosen.id)
         if bId and bId > 0 then
             bId = math.floor(bId)
-            if bundleMetaCache[bId] then
+            local cachedBundle = getCacheEntry(bundleMetaCache, bId)
+            if cachedBundle then
                 assetToBundleCache[numId], bundleComponentMap[numId] = bId, bId
-                return bundleMetaCache[bId]
+                return cachedBundle
             end
 
             local isLimited = hasLimitedRestriction(chosen.itemRestrictions)
@@ -407,7 +431,7 @@ local function resolveBundleForComponentAsset(assetId, preferredBundleType, sess
             }
             assetToBundleCache[numId], bundleComponentMap[numId] = bId, bId
             cacheBundleDetailsFromEngine(bId, rec, sessionCheck)
-            bundleMetaCache[bId] = rec
+            bundleMetaCache[bId] = markCacheEntry(rec)
             return rec
         end
     elseif type(res.data) == "table" and #res.data == 0 then
@@ -420,7 +444,8 @@ F.resolveBundleForComponentAsset = resolveBundleForComponentAsset
 local function fetchAssetMetadata(numId, fallbackName, sessionCheck)
     numId = math.floor(tonumber(numId) or 0)
     if numId <= 0 then return nil end
-    if assetMetaCache[numId] then return assetMetaCache[numId] end
+    local cachedAsset = getCacheEntry(assetMetaCache, numId)
+    if cachedAsset then return cachedAsset end
     if not acquireApiSlot(sessionCheck) then return nil end
 
     local parsed = nil
@@ -453,15 +478,16 @@ local function fetchAssetMetadata(numId, fallbackName, sessionCheck)
     }
     -- Only cache results with a resolved price. Failed API lookups stay uncached
     -- so the next inspect retries instead of showing a permanent "Offsale".
-    if parsed.name and parsed.priceResolved then assetMetaCache[numId] = parsed end
+    if parsed.name and parsed.priceResolved then assetMetaCache[numId] = markCacheEntry(parsed) end
     return parsed
 end
 F.fetchAssetMetadata = fetchAssetMetadata
 
 F.enrichBundleMetadata = function(bInfo, sessionCheck)
     if not bInfo or bInfo.enriched then return bInfo end
-    if bundleMetaCache[bInfo.bundleId] and bundleMetaCache[bInfo.bundleId].enriched then
-        return bundleMetaCache[bInfo.bundleId]
+    local cachedBundleMeta = getCacheEntry(bundleMetaCache, bInfo.bundleId)
+    if cachedBundleMeta and cachedBundleMeta.enriched then
+        return cachedBundleMeta
     end
     if not acquireApiSlot(sessionCheck) then return bInfo end
 
@@ -488,7 +514,7 @@ F.enrichBundleMetadata = function(bInfo, sessionCheck)
         -- Failed API lookups stay uncached so the next inspect retries.
         if parsed.priceResolved then
             bInfo.enriched = true
-            bundleMetaCache[bInfo.bundleId] = bInfo
+            bundleMetaCache[bInfo.bundleId] = markCacheEntry(bInfo)
         end
     end
     return bInfo
@@ -721,7 +747,7 @@ F.collectPlayerOutfitEntries = function(targetPlr, isMySessionActive)
         finalEntries[#finalEntries + 1] = e
         if e.kind == "Bundle" then
             if not (e.bundleInfo and e.bundleInfo.enriched) then uncachedBundles[#uncachedBundles + 1] = e.id end
-        elseif not assetMetaCache[e.id] then
+        elseif not getCacheEntry(assetMetaCache, e.id) then
             uncachedAssets[#uncachedAssets + 1] = e.id
         end
     end
@@ -737,8 +763,9 @@ F.collectPlayerOutfitEntries = function(targetPlr, isMySessionActive)
     if #uncachedBundles > 0 then
         batchPrefetchMetadata(uncachedBundles, Enum.AvatarItemType.Bundle, bundleMetaCache, isMySessionActive)
         for _, e in ipairs(finalEntries) do
-            if e.kind == "Bundle" and bundleMetaCache[e.id] then
-                e.bundleInfo = bundleMetaCache[e.id]
+            local cachedBundleFinal = (e.kind == "Bundle") and getCacheEntry(bundleMetaCache, e.id) or nil
+            if cachedBundleFinal then
+                e.bundleInfo = cachedBundleFinal
                 e.initialName = e.bundleInfo.name or e.initialName
             end
         end

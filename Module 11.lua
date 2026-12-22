@@ -802,7 +802,10 @@ track(Svc.UIS.InputEnded:Connect(function(input)
 end))
 
 task.spawn(function()
-    while Hub.Alive ~= false and task.wait(0.35) do
+    while Hub.Alive ~= false do
+        local chatVisible = chatWindow and chatWindow.Parent and chatWindow.Visible and not S.chatMinimized
+        task.wait(chatVisible and 0.35 or 1.0)
+        if Hub.Alive == false then break end
         if chatWindow and chatWindow.Parent and chatWindow.Visible and not S.chatMinimized then
             if not S.isHoveringChat and not activeChatResize and (os.clock() - lastChatInteractTime) >= IDLE_FADE_DELAY then
                 makeChatBackgroundClear()

@@ -147,10 +147,13 @@ F.setESPState = function(state)
 end
 
 task.spawn(function()
-    while (Hub.Alive ~= false) and task.wait(0.35) do
+    while Hub.Alive ~= false do
+        task.wait(S.espEnabled and 0.35 or 1.0)
+        if Hub.Alive == false then break end
         if S.espEnabled then
             -- Keep the loop alive if one update throws an error.
-            pcall(F.updateESP)
+            local okEsp, espErr = pcall(F.updateESP)
+            if not okEsp and F.debugWarn then F.debugWarn("ESP update", espErr) end
         end
     end
 end)

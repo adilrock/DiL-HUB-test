@@ -98,6 +98,15 @@ local function getMemMb()
   return (ok and type(mb) == "number" and mb > 0) and math.floor(mb + 0.5) or nil
 end
 
+local function measureFps(sampleSec)
+  local sec = tonumber(sampleSec) or 0.5
+  local frames = 0
+  local conn = Svc.RunService.Heartbeat:Connect(function() frames = frames + 1 end)
+  task.wait(sec)
+  if conn then pcall(function() conn:Disconnect() end) end
+  return math.floor((frames / sec) + 0.5)
+end
+
 local function isOtherPlr(p)
   if not p or not S.player then return false end
   local ok, r = pcall(function()
@@ -268,6 +277,7 @@ end
 
 local st = {
   busy = false, sweeping = false, draining = false, engSaved = false,
+  savedQuality = nil,
   purged = 0, foliage = 0, acc = 0, lastPos = nil,
   queue = {}, matVars = {}, engLog = {}, objRestores = {},
   charConns = {}, farConns = {}, pguiConn = nil, wsBbConn = nil,
@@ -1982,6 +1992,16 @@ end
 local function applyEngSettings(firstRun)
   local rec = firstRun and not st.engSaved
   if rec then st.engSaved = true end
+  if rec then
+    st.savedQuality = st.savedQuality or {}
+    pcall(function()
+      local r = settings().Rendering
+      local okQ, qv = getProp(r, "QualityLevel")
+      if okQ then st.savedQuality.QualityLevel = qv end
+      local okE, ev = getProp(r, "EditQualityLevel")
+      if okE then st.savedQuality.EditQualityLevel = ev end
+    end)
+  end
   pcall(function()
     local r = settings().Rendering
     setEngProp(r, "QualityLevel", Enum.QualityLevel.Level01, rec)
@@ -2114,6 +2134,14 @@ local function restoreFpsBoost()
   table.clear(st.parts)
   for i = #st.engLog, 1, -1 do local r = st.engLog[i]; setProp(r[1], r[2], r[3]) end
   table.clear(st.engLog)
+  if st.savedQuality then
+    pcall(function()
+      local r = settings().Rendering
+      if st.savedQuality.QualityLevel ~= nil then setProp(r, "QualityLevel", st.savedQuality.QualityLevel) end
+      if st.savedQuality.EditQualityLevel ~= nil then setProp(r, "EditQualityLevel", st.savedQuality.EditQualityLevel) end
+    end)
+  end
+  st.savedQuality = nil
   if not S.fullbrightEnabled and S.origLighting and S.origLighting.GlobalShadows ~= nil then pcall(function() Svc.Lighting.GlobalShadows = S.origLighting.GlobalShadows end) end
   syncAtmospheres(); syncFpsBtn()
   if S.farClickEnabled then
@@ -2184,6 +2212,8 @@ F.togglePotatoFps = function()
     local function stopSweep()
       if st.sweepToken == sweepToken then st.busy = false end
     end
+    local fpsBefore = measureFps(0.5)
+    if sweepAborted() then stopSweep(); return end
     applyEngSettings(true)
     if sweepAborted() then stopSweep(); return end
     for _, p in ipairs(Svc.Players:GetPlayers()) do
@@ -2210,9 +2240,13 @@ F.togglePotatoFps = function()
       syncFpsBtn()
       if #st.queue > 0 then startDrainWorker() end
       local memAfter = getMemMb()
+      local fpsAfter = measureFps(0.55)
       if F.Notify then
-        local sfx = (memBefore and memAfter) and string.format("RAM: %d MB (-%d MB)", memAfter, math.max(0, memBefore - memAfter)) or "Dungeon Sync ON!"
-        F.Notify("Potato Mode Aktif", string.format("VFX:%d | Prop:%d | Avatar:%d dihapus! %s", st.purged, st.foliage, st.acc, sfx), 3.3)
+        local parts = {}
+        if fpsBefore and fpsAfter then parts[#parts + 1] = string.format("FPS: %d -> %d", fpsBefore, fpsAfter) end
+        if memBefore and memAfter then parts[#parts + 1] = string.format("RAM: %d MB (-%d MB)", memAfter, math.max(0, memBefore - memAfter)) end
+        if #parts == 0 then parts[1] = "Dungeon Sync ON!" end
+        F.Notify("Potato Mode Aktif", string.format("VFX:%d | Prop:%d | Avatar:%d dihapus! %s", st.purged, st.foliage, st.acc, table.concat(parts, " | ")), 3.6)
       end
     end
   end)

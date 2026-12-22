@@ -199,14 +199,15 @@ local function resolveCPNumberFromHierarchy(obj, inCPFolder)
     return nil, 0
 end
 
-local function processObjectBatch(objectList, yieldStep)
+local function processObjectBatch(objectList, yieldStep, allowCancel)
     local rawCandidates = {}
     local step = yieldStep or 1200
 
     for idx, obj in ipairs(objectList) do
+        if allowCancel and S.cpScanCancelled then return 0, 0, false end
         if step > 0 and (idx % step == 0) then
             task.wait()
-            if Hub.Alive == false then return 0, 0, false end
+            if Hub.Alive == false or (allowCancel and S.cpScanCancelled) then return 0, 0, false end
         end
         if obj and obj.Parent and not isInsidePlayerCharacter(obj) and not isSignboardOrGuiPart(obj) and not isHazardOrTrapPart(obj) then
             if obj:IsA("ProximityPrompt") then
@@ -375,7 +376,7 @@ F.pruneClusteredCPs = function()
 end
 
 F.scanAndCacheMapCPs = function()
-    return processObjectBatch(Svc.Workspace:GetDescendants(), 1200)
+    return processObjectBatch(Svc.Workspace:GetDescendants(), 1200, true)
 end
 
 F.tpToCheckpoint = function(cpNum)

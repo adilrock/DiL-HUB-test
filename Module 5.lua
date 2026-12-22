@@ -328,13 +328,18 @@ F.stepInfJumpHeartbeat = function(myHrp)
 end
 
 task.spawn(function()
-    while (Hub.Alive ~= false) and task.wait(0.4) do
+    while Hub.Alive ~= false do
+        task.wait(S.emoteSpeed ~= 1 and 0.4 or 1.5)
+        if Hub.Alive == false then break end
         if S.emoteSpeed ~= 1 then
             local myHum = S.player.Character and S.player.Character:FindFirstChild("Humanoid")
             if myHum and myHum:FindFirstChild("Animator") then
-                for _, trk in ipairs(myHum.Animator:GetPlayingAnimationTracks()) do
-                    if trk.Speed ~= S.emoteSpeed then trk:AdjustSpeed(S.emoteSpeed) end
-                end
+                local okAnim, animErr = pcall(function()
+                    for _, trk in ipairs(myHum.Animator:GetPlayingAnimationTracks()) do
+                        if trk.Speed ~= S.emoteSpeed then trk:AdjustSpeed(S.emoteSpeed) end
+                    end
+                end)
+                if not okAnim and F.debugWarn then F.debugWarn("Emote speed", animErr) end
             end
         end
     end
