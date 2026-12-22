@@ -206,13 +206,12 @@ local function pushHistoryWithSmartEviction(entry)
                 break
             end
         end
-        if removeIdx then
-            table.remove(S.allChatHistory, removeIdx)
-        elseif isUidFiltered(entry.userId) then
+        if not removeIdx then
             -- All stored entries belong to filtered users. Keep them and skip
-            -- this new filtered entry instead of evicting protected history.
+            -- the new entry so the history never grows past the hard cap.
             return
         end
+        table.remove(S.allChatHistory, removeIdx)
     end
     table.insert(S.allChatHistory, entry)
 end

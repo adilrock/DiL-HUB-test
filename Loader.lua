@@ -203,9 +203,6 @@ local function fetchAndCompileModule(item)
     end
 
     local candidates = { item.file }
-    if item.alt then
-        table.insert(candidates, item.alt)
-    end
 
     local lastSyntaxErr = nil
     for _, fName in ipairs(candidates) do
