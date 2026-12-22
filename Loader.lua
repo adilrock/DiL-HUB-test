@@ -282,6 +282,8 @@ end
 
 local allFreshSucceeded = true
 
+local failedModules = {}
+
 local okRun, fatalErr = pcall(function()
     for idx = 1, totalModules do
         local item = MODULES[idx]
@@ -313,6 +315,7 @@ local okRun, fatalErr = pcall(function()
         end
 
         if not slotRes.fn then
+            table.insert(failedModules, item.slot)
             if item.critical then
                 error(slotRes.err or ("Gagal memuat modul kritis " .. item.slot), 0)
             else
@@ -328,6 +331,7 @@ local okRun, fatalErr = pcall(function()
                 if item.critical then
                     error(msg, 0)
                 else
+                    table.insert(failedModules, item.slot)
                     notifyIssue(msg)
                 end
             end
@@ -337,6 +341,11 @@ end)
 
 if okRun and allFreshSucceeded and latestSha and cachedSha ~= latestSha then
     writeLocalFile(SHA_CACHE_FILE, latestSha, cachedSha)
+end
+
+env.__dil_loaded_commit = latestSha or targetRef
+if #failedModules > 0 then
+    notifyIssue(string.format("%d modul gagal dimuat: %s", #failedModules, table.concat(failedModules, ", ")))
 end
 
 env.__ldr_busy = false

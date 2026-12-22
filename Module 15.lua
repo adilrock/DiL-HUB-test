@@ -111,6 +111,8 @@ local function loadManualCPs()
                         S.cpScores[n] = 999
                         S.cpPaths[n] = "Manual Record"
                         S.cpLabels[n] = (arr[4] == "SUMMIT") and "SUMMIT" or ("CP " .. n)
+                        S.cpReasons = S.cpReasons or {}
+                        S.cpReasons[n] = "Manual Record"
                     end
                 end
             end
@@ -176,6 +178,8 @@ recBtn.MouseButton1Click:Connect(function()
         if not S.cpLabels[num] then
             S.cpLabels[num] = "CP " .. num
         end
+        S.cpReasons = S.cpReasons or {}
+        S.cpReasons[num] = "Manual Record"
         saveManualCPs()
         renderCPGrid(math.max(num, getMaxExistingCP()))
         recBox.Text = tostring(num + 1)
@@ -351,6 +355,7 @@ loadFileBtn.MouseButton1Click:Connect(function()
         S.cpScores = tempScores
         S.cpLabels = tempLabels
         S.cpPaths = {}
+        S.cpReasons = {}
         renderCPGrid(maxCP > 0 and maxCP or 10)
         F.Notify("Load Sukses!", "Berhasil memuat " .. c .. " titik CP!", 3)
     else

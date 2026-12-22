@@ -7,7 +7,7 @@ local track = F.TrackConn or function(c) return c end
 
 local miscPage = UI.miscPage or F.registerTab("MISC", 520)
 UI.miscPage = miscPage
-miscPage.CanvasSize = UDim2.new(0, 0, 0, 680)
+miscPage.CanvasSize = UDim2.new(0, 0, 0, 880)
 
 S.fpsBoosted = false
 S.instantEnabled = true
@@ -911,5 +911,100 @@ track({
     restoreMiscEnvironment()
   end
 })
+
+-- Extra settings (saran 5, 8, 9, 10)
+local clearCacheBtn = F.createButton(miscPage, "🧹 Clear Module Cache", 632, THEME.DANGER)
+clearCacheBtn.MouseButton1Click:Connect(function()
+  if env.__dil_clear_cache then pcall(env.__dil_clear_cache) end
+  if F.Notify then F.Notify("Cache", "Cache modul dihapus. Reload script untuk unduh ulang.", 3) end
+end)
+
+local afkIntervalBtn = F.createButton(miscPage, "⏱️ Anti-AFK Interval: " .. tostring(S.antiAfkInterval or 60) .. "s", 664)
+afkIntervalBtn.MouseButton1Click:Connect(function()
+  local presets = { 30, 45, 60, 90, 120 }
+  local cur = tonumber(S.antiAfkInterval) or 60
+  local nextVal = presets[1]
+  for i, v in ipairs(presets) do
+    if v == cur then nextVal = presets[(i % #presets) + 1]; break end
+  end
+  if F.setAntiAfkInterval then pcall(F.setAntiAfkInterval, nextVal) end
+  S.antiAfkInterval = nextVal
+  if afkIntervalBtn and afkIntervalBtn.Parent then
+    afkIntervalBtn.Text = "⏱️ Anti-AFK Interval: " .. tostring(nextVal) .. "s"
+  end
+end)
+
+local espDistBtn = F.createButton(miscPage, "👁️ ESP Jarak Max: " .. tostring(S.espMaxDistance or 2500) .. "m", 696)
+espDistBtn.MouseButton1Click:Connect(function()
+  local presets = { 250, 500, 1000, 2500, 5000 }
+  local cur = tonumber(S.espMaxDistance) or 2500
+  local nextVal = presets[1]
+  for i, v in ipairs(presets) do
+    if v == cur then nextVal = presets[(i % #presets) + 1]; break end
+  end
+  S.espMaxDistance = nextVal
+  if espDistBtn and espDistBtn.Parent then
+    espDistBtn.Text = "👁️ ESP Jarak Max: " .. tostring(nextVal) .. "m"
+  end
+  if F.updateESP then pcall(F.updateESP) end
+end)
+
+local espTeamBtn = F.createButton(miscPage, "👁️ ESP Tim: " .. tostring(S.espTeamFilter or "All"), 728)
+espTeamBtn.MouseButton1Click:Connect(function()
+  local presets = { "All", "Enemies", "Friends" }
+  local cur = tostring(S.espTeamFilter or "All")
+  local nextVal = presets[1]
+  for i, v in ipairs(presets) do
+    if v == cur then nextVal = presets[(i % #presets) + 1]; break end
+  end
+  S.espTeamFilter = nextVal
+  if espTeamBtn and espTeamBtn.Parent then
+    espTeamBtn.Text = "👁️ ESP Tim: " .. tostring(nextVal)
+  end
+  if F.updateESP then pcall(F.updateESP) end
+end)
+
+local espColorBtn = F.createButton(miscPage, "👁️ ESP Warna: " .. tostring(S.espBoxColor or "Default"), 760)
+espColorBtn.MouseButton1Click:Connect(function()
+  local presets = { "Default", "Red", "Green", "Blue", "Yellow", "Purple" }
+  local cur = tostring(S.espBoxColor or "Default")
+  local nextVal = presets[1]
+  for i, v in ipairs(presets) do
+    if v == cur then nextVal = presets[(i % #presets) + 1]; break end
+  end
+  S.espBoxColor = nextVal
+  if espColorBtn and espColorBtn.Parent then
+    espColorBtn.Text = "👁️ ESP Warna: " .. tostring(nextVal)
+  end
+  if F.updateESP then pcall(F.updateESP) end
+end)
+
+local fcSpeedBtn = F.createButton(miscPage, "🎥 Freecam Speed: " .. tostring(S.freecamSpeed or 48), 792)
+fcSpeedBtn.MouseButton1Click:Connect(function()
+  local presets = { 24, 48, 96, 192 }
+  local cur = tonumber(S.freecamSpeed) or 48
+  local nextVal = presets[1]
+  for i, v in ipairs(presets) do
+    if v == cur then nextVal = presets[(i % #presets) + 1]; break end
+  end
+  S.freecamSpeed = nextVal
+  if fcSpeedBtn and fcSpeedBtn.Parent then
+    fcSpeedBtn.Text = "🎥 Freecam Speed: " .. tostring(nextVal)
+  end
+end)
+
+local fcDistBtn = F.createButton(miscPage, "🎥 Freecam Jarak Max: " .. tostring(S.freecamMaxDistance or 500) .. "m", 824)
+fcDistBtn.MouseButton1Click:Connect(function()
+  local presets = { 100, 250, 500, 1000, 0 }
+  local cur = tonumber(S.freecamMaxDistance) or 500
+  local nextVal = presets[1]
+  for i, v in ipairs(presets) do
+    if v == cur then nextVal = presets[(i % #presets) + 1]; break end
+  end
+  S.freecamMaxDistance = nextVal
+  if fcDistBtn and fcDistBtn.Parent then
+    fcDistBtn.Text = "🎥 Freecam Jarak Max: " .. (nextVal == 0 and "Unlimited" or (tostring(nextVal) .. "m"))
+  end
+end)
 
 return true

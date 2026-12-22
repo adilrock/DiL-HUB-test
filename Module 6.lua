@@ -7,6 +7,7 @@ local track = F.TrackConn or function(c) return c end
 
 S.freecamEnabled = false
 S.freecamSpeed = S.freecamSpeed or 48
+S.freecamMaxDistance = tonumber(S.freecamMaxDistance) or 500
 S.freecamBodyCF = nil
 
 local fcBindName = F.randomString(math.random(11, 15))
@@ -341,6 +342,16 @@ local function stepFreecam(rawDt)
     local fovScale = math.clamp(cam.FieldOfView / 70, 0.25, 1.25)
     currentVel = currentVel:Lerp(wishDir * (S.freecamSpeed * speedMult * fovScale), 1 - math.exp(-12 * dt))
     camPos = camPos + (currentVel * dt)
+
+    local maxDist = tonumber(S.freecamMaxDistance) or 0
+    if maxDist > 0 then
+        local origin = (S.freecamBodyCF and S.freecamBodyCF.Position) or camPos
+        local off = camPos - origin
+        if off.Magnitude > maxDist then
+            camPos = origin + (off.Unit * maxDist)
+            currentVel = Vector3.zero
+        end
+    end
 
     local nextFov = cam.FieldOfView + (targetFOV - cam.FieldOfView) * (1 - math.exp(-12 * dt))
     if math.abs(cam.FieldOfView - nextFov) > 0.01 then

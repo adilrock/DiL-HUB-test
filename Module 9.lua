@@ -561,6 +561,7 @@ local function getOrCreatePlayerRow(p)
         if F.rebuildChatDisplay then
             pcall(F.rebuildChatDisplay)
         end
+        if F.saveChatFilters then pcall(F.saveChatFilters) end
         refreshP()
     end)
 

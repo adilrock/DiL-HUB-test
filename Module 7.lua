@@ -7,6 +7,9 @@ local track = F.TrackConn or function(c) return c end
 
 S.espEnabled = (S.espEnabled == true)
 S.spectatingPlayer = nil
+S.espMaxDistance = tonumber(S.espMaxDistance) or 2500
+S.espTeamFilter = S.espTeamFilter or "All"
+S.espBoxColor = S.espBoxColor or "Default"
 
 local setHiddenProp = (type(sethiddenproperty) == "function" and sethiddenproperty)
     or (type(set_hidden_prop) == "function" and set_hidden_prop)
@@ -58,8 +61,20 @@ F.updateESP = function()
             local tHead = p.Character:FindFirstChild("Head") or tHrp
             if tHrp and tHead then
                 local dist = myPos and (myPos - tHrp.Position).Magnitude or 0
-                table.insert(candidates, { plr = p, hrp = tHrp, head = tHead, dist = dist })
-                validSet[p] = true
+                local maxDist = tonumber(S.espMaxDistance) or 0
+                if maxDist > 0 and dist > maxDist then
+                    F.clearESPForPlayer(p)
+                else
+                    local teamFilter = tostring(S.espTeamFilter or "All")
+                    local sameTeam = (S.player and p.Team and S.player.Team and p.Team == S.player.Team)
+                    local isFr = (S.friendCache and S.friendCache[p.UserId] == true)
+                    if (teamFilter == "Enemies" and sameTeam) or (teamFilter == "Friends" and not isFr) then
+                        F.clearESPForPlayer(p)
+                    else
+                        table.insert(candidates, { plr = p, hrp = tHrp, head = tHead, dist = dist })
+                        validSet[p] = true
+                    end
+                end
             else
                 F.clearESPForPlayer(p)
             end
@@ -117,7 +132,15 @@ F.updateESP = function()
             if data.highlight.Adornee ~= p.Character then
                 data.highlight.Adornee = p.Character
             end
-            local desiredCol = isFriend and Color3.fromRGB(255, 215, 75) or THEME.PRIMARY
+            local espColorMap = {
+            Red = Color3.fromRGB(255, 90, 90),
+            Green = Color3.fromRGB(90, 255, 120),
+            Blue = Color3.fromRGB(90, 150, 255),
+            Yellow = Color3.fromRGB(255, 215, 75),
+            Purple = Color3.fromRGB(180, 120, 255)
+        }
+        local overrideCol = espColorMap[tostring(S.espBoxColor or "Default")]
+        local desiredCol = overrideCol or (isFriend and Color3.fromRGB(255, 215, 75) or THEME.PRIMARY)
             if data.highlight.FillColor ~= desiredCol then
                 data.highlight.FillColor = desiredCol
             end
@@ -132,7 +155,9 @@ F.updateESP = function()
         local newText = string.format("%s%s (@%s)\n[%dm]", isFriend and "⭐ " or "", p.DisplayName, p.Name, math.floor(item.dist))
         if data.lastText ~= newText then
             data.label.Text = newText
-            data.label.TextColor3 = isFriend and Color3.fromRGB(255, 215, 75) or Color3.new(1, 1, 1)
+            local _espColorMap2 = { Red = Color3.fromRGB(255, 90, 90), Green = Color3.fromRGB(90, 255, 120), Blue = Color3.fromRGB(90, 150, 255), Yellow = Color3.fromRGB(255, 215, 75), Purple = Color3.fromRGB(180, 120, 255) }
+            local _overrideCol2 = _espColorMap2[tostring(S.espBoxColor or "Default")]
+            data.label.TextColor3 = _overrideCol2 or (isFriend and Color3.fromRGB(255, 215, 75) or Color3.new(1, 1, 1))
             data.lastText = newText
         end
     end

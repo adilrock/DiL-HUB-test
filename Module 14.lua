@@ -9,6 +9,7 @@ S.cpPositions = S.cpPositions or {}
 S.cpPaths = S.cpPaths or {}
 S.cpScores = S.cpScores or {}
 S.cpLabels = S.cpLabels or {}
+S.cpReasons = S.cpReasons or {}
 
 local HAZARD_KEYWORDS = {
     "kill", "lava", "laser", "trap", "damage", "dmg", "hurt", "dead", "death",
@@ -292,6 +293,7 @@ local function processObjectBatch(objectList, yieldStep, allowCancel)
             S.cpScores[cpNum] = cand.score
             S.cpPaths[cpNum] = cand.path
             S.cpLabels[cpNum] = "CP " .. cpNum
+            S.cpReasons[cpNum] = "score=" .. tostring(cand.score) .. "; path=" .. tostring(cand.path)
             updatedAny = true
         end
     end
@@ -315,6 +317,7 @@ local function processObjectBatch(objectList, yieldStep, allowCancel)
         S.cpScores[summitIdx] = bestSummit.score
         S.cpPaths[summitIdx] = bestSummit.path
         S.cpLabels[summitIdx] = "SUMMIT"
+        S.cpReasons[summitIdx] = "summit score=" .. tostring(bestSummit.score) .. "; path=" .. tostring(bestSummit.path)
         if summitIdx > maxIndex then
             maxIndex = summitIdx
         end
@@ -372,6 +375,7 @@ F.pruneClusteredCPs = function()
         S.cpScores[k] = nil
         S.cpPaths[k] = nil
         S.cpLabels[k] = nil
+        if S.cpReasons then S.cpReasons[k] = nil end
     end
 end
 

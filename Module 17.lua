@@ -7,6 +7,7 @@ local track = F.TrackConn or function(c) return c end
 
 S.adminGuardMode = S.adminGuardMode or "Notify"
 if S.antiAFK == nil then S.antiAFK = true end
+S.antiAfkInterval = tonumber(S.antiAfkInterval) or 60
 
 local function isOtherServerPlayer(p)
     if not p or not S.player then return false end
@@ -335,7 +336,7 @@ if S.antiAFK then
 end
 
 task.spawn(function()
-    local nextPulseInterval = math.random(45, 68) + math.random()
+    local nextPulseInterval = math.random(math.max(15, (tonumber(S.antiAfkInterval) or 60) - 12), (tonumber(S.antiAfkInterval) or 60) + 12) + math.random()
     local guardSyncCounter = 0
     while Hub.Alive ~= false do
         task.wait(1)
@@ -352,11 +353,20 @@ task.spawn(function()
             local idleElapsed = os.clock() - afkState.lastRealTick
             if idleElapsed >= nextPulseInterval and (os.clock() - afkState.lastPulseTick) >= nextPulseInterval then
                 performAfkPulse(false)
-                nextPulseInterval = math.random(45, 68) + math.random()
+                local baseIv = tonumber(S.antiAfkInterval) or 60
+                nextPulseInterval = math.random(math.max(15, baseIv - 12), baseIv + 12) + math.random()
             end
         end
     end
 end)
+
+F.setAntiAfkInterval = function(seconds)
+    local v = tonumber(seconds)
+    if not v or v < 15 then v = 15 end
+    if v > 300 then v = 300 end
+    S.antiAfkInterval = v
+    if F.Notify then F.Notify("Anti-AFK", "Interval pulse: " .. v .. "s", 1.8) end
+end
 
 F.setAntiAfkState = function(state, silent)
     S.antiAFK = (state == true)

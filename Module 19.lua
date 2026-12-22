@@ -537,7 +537,10 @@ track({
 })
 
 if F.Notify then
-  F.Notify("DiL HUB", "Fully Loaded!", 2.5)
+  local commitTag = (env and env.__dil_loaded_commit) and tostring(env.__dil_loaded_commit):sub(1, 7) or ""
+  local msg = "Fully Loaded!"
+  if commitTag ~= "" then msg = msg .. " (" .. commitTag .. ")" end
+  F.Notify("DiL HUB", msg, 2.5)
 end
 
 return true

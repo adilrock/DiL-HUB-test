@@ -8,6 +8,45 @@ local track = F.TrackConn or function(c) return c end
 S.chatTargetUsers = S.chatTargetUsers or {}
 S.allChatHistory = S.allChatHistory or {}
 
+local CHAT_FILTER_FILE = tostring(S.SAVE_FOLDER or "DiLHub_CP") .. "/ChatFilters.json"
+
+local function loadChatFilters()
+    pcall(function()
+        if type(isfile) ~= "function" or type(readfile) ~= "function" then return end
+        if not isfile(CHAT_FILTER_FILE) then return end
+        local raw = readfile(CHAT_FILTER_FILE)
+        if type(raw) ~= "string" or raw == "" then return end
+        local okDec, data = pcall(function() return Svc.HttpService:JSONDecode(raw) end)
+        if not okDec or type(data) ~= "table" then return end
+        S.chatTargetUsers = S.chatTargetUsers or {}
+        for k, v in pairs(data) do
+            if v == true then
+                local numUid = tonumber(k)
+                if numUid then
+                    S.chatTargetUsers[numUid] = true
+                end
+            end
+        end
+    end)
+end
+loadChatFilters()
+
+F.saveChatFilters = function()
+    pcall(function()
+        if type(writefile) ~= "function" then return end
+        if type(makefolder) == "function" and type(isfolder) == "function" and not isfolder(S.SAVE_FOLDER) then
+            makefolder(S.SAVE_FOLDER)
+        end
+        local out = {}
+        for uid, val in pairs(S.chatTargetUsers or {}) do
+            if val == true then
+                out[tostring(uid)] = true
+            end
+        end
+        writefile(CHAT_FILTER_FILE, Svc.HttpService:JSONEncode(out))
+    end)
+end
+
 local MAX_HISTORY_ENTRIES = 1500
 
 local FILTER_PALETTE = {
@@ -194,6 +233,7 @@ F.clearAllChatFilters = function()
         S.chatTargetUsers = {}
     end
     table.clear(filterColorMap)
+    if F.saveChatFilters then pcall(F.saveChatFilters) end
 end
 
 local function pushHistoryWithSmartEviction(entry)
