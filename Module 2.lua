@@ -767,6 +767,6 @@ UI.playerPage = F.registerTab("PLAYER", 424)
 UI.tpPage = F.registerTab("TELEPORT", 504)
 UI.teleportPage = UI.tpPage
 UI.summitPage = F.registerTab("SUMMIT", 315)
-UI.miscPage = F.registerTab("MISC", 880)
+UI.miscPage = F.registerTab("MISC", 865)
 
 return true

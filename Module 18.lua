@@ -5,9 +5,9 @@ if not Hub then return end
 local Svc, S, THEME, UI, F = Hub.Services, Hub.State, Hub.THEME, Hub.UI, Hub.Funcs
 local track = F.TrackConn or function(c) return c end
 
-local miscPage = UI.miscPage or F.registerTab("MISC", 520)
+local miscPage = UI.miscPage or F.registerTab("MISC", 865)
 UI.miscPage = miscPage
-miscPage.CanvasSize = UDim2.new(0, 0, 0, 880)
+miscPage.CanvasSize = UDim2.new(0, 0, 0, 865)
 
 S.fpsBoosted = false
 S.instantEnabled = true
@@ -23,7 +23,7 @@ local copyClip = (type(setclipboard) == "function" and setclipboard)
 
 local function createHalfButton(label, xScale, yPos, bgColor)
   local b = Instance.new("TextButton", miscPage)
-  b.Size = UDim2.new(0.43, 0, 0, 28)
+  b.Size = UDim2.new(0.44, 0, 0, 30)
   b.Position = UDim2.new(xScale, 0, 0, yPos)
   b.BackgroundColor3 = bgColor or THEME.CARD
   b.Text = label

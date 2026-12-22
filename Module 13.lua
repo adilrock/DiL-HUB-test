@@ -19,8 +19,11 @@ end
 local initFloatingScale = (F.getFloatingScale and F.getFloatingScale())
     or math.min((UI.uiScale and UI.uiScale.Scale) or 1.0, 1.0)
 
-local MIN_INSPECT_W, MIN_INSPECT_H = 340, 275
-local MAX_INSPECT_W, MAX_INSPECT_H = 650, 520
+local isTouchDevice = Svc.UIS.TouchEnabled and not Svc.UIS.KeyboardEnabled
+local MIN_INSPECT_W = isTouchDevice and 290 or 340
+local MIN_INSPECT_H = isTouchDevice and 250 or 275
+local MAX_INSPECT_W = isTouchDevice and 560 or 650
+local MAX_INSPECT_H = 520
 local currentInspectW, currentInspectH = MIN_INSPECT_W, MIN_INSPECT_H
 
 -- Called by the layout manager (Module 18) so the size stays in sync when the
@@ -36,7 +39,7 @@ local inspectWindow = Instance.new("Frame", UI.gui)
 inspectWindow.Name = F.randomString(10)
 inspectWindow.AnchorPoint = Vector2.new(0, 0)
 inspectWindow.Size = S.inspectMinimized and UDim2.new(0, 185, 0, 30) or UDim2.new(0, MIN_INSPECT_W, 0, MIN_INSPECT_H)
-inspectWindow.Position = UDim2.new(0.5, 150, 0.5, -130)
+inspectWindow.Position = UDim2.new(0.5, -math.floor(MIN_INSPECT_W / 2), 0.5, -math.floor(MIN_INSPECT_H / 2))
 inspectWindow.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 inspectWindow.BackgroundTransparency = 0.22
 inspectWindow.BorderSizePixel = 0

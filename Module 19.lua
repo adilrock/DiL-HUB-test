@@ -498,10 +498,14 @@ do
         isMinimized = function() return S.chatMinimized == true end
       })
     end
+    local inspectTouch = Svc.UIS.TouchEnabled and not Svc.UIS.KeyboardEnabled
+    local inspectDefaultW = inspectTouch and 290 or 340
+    local inspectMinW = inspectTouch and 290 or 340
+    local inspectMaxW = inspectTouch and 560 or 650
     if UI.inspectWindow then
       bindResizableWindow("inspect", UI.inspectWindow, {
-        defaultW = 340, defaultH = 275,
-        minW = 340, maxW = 650,
+        defaultW = inspectDefaultW, defaultH = 275,
+        minW = inspectMinW, maxW = inspectMaxW,
         minH = 275, maxH = 520,
         hasBarMinimize = true,
         expandDur = 0.24,
