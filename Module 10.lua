@@ -201,12 +201,18 @@ local function pushHistoryWithSmartEviction(entry)
         local removeIdx = nil
         for i = 1, #S.allChatHistory do
             local item = S.allChatHistory[i]
-            if not item or not isUidFiltered(item.userId) then
+            if item and not isUidFiltered(item.userId) then
                 removeIdx = i
                 break
             end
         end
-        table.remove(S.allChatHistory, removeIdx or 1)
+        if removeIdx then
+            table.remove(S.allChatHistory, removeIdx)
+        elseif isUidFiltered(entry.userId) then
+            -- All stored entries belong to filtered users. Keep them and skip
+            -- this new filtered entry instead of evicting protected history.
+            return
+        end
     end
     table.insert(S.allChatHistory, entry)
 end

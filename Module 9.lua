@@ -528,6 +528,16 @@ local function getOrCreatePlayerRow(p)
         local tUid = curPlr.UserId
         if S.chatTargetUsers[tUid] == true then
             S.chatTargetUsers[tUid] = nil
+            -- Hide the chat window when the last active filter is turned off.
+            if type(S.chatTargetUsers) ~= "table" or next(S.chatTargetUsers) == nil then
+                S.chatSpyVisible = false
+                if UI.chatWindow then
+                    UI.chatWindow.Visible = false
+                end
+                if UI.chatSpyBtn then
+                    UI.chatSpyBtn.Text = F.formatToggleText("💬 Chat Filter Box", false)
+                end
+            end
         else
             S.chatTargetUsers[tUid] = true
             S.chatSpyVisible = true

@@ -10,7 +10,7 @@ env.__ldr_tick = nowClock
 
 local GITHUB_CONFIG = {
     Owner = "adilrock",
-    Repo = "DiL-HUB",
+    Repo = "DiL-HUB-test",
     Branch = "main",
     Folder = ""
 }
@@ -24,7 +24,7 @@ local MODULES = {
     { slot = "M06", file = "Module 6.lua", name = "Freecam Engine" },
     { slot = "M07", file = "Module 7.lua", name = "ESP & Spectate Engine" },
     { slot = "M08", file = "Module 8.lua", name = "Teleport & Bookmarks" },
-    { slot = "M09", file = "Module 9.lua", alt = "Module 9.lua", name = "Player List & Friends" },
+    { slot = "M09", file = "Module 9.lua", name = "Player List & Friends" },
     { slot = "M10", file = "Module 10.lua", name = "Chat Spy Backend" },
     { slot = "M11", file = "Module 11.lua", name = "Chat Filter Window" },
     { slot = "M12", file = "Module 12.lua", name = "Outfit Backend" },
