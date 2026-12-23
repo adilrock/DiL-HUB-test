@@ -22,7 +22,7 @@ F.resetJumpTouchState = function()
 end
 
 local initSpdVal = math.clamp(math.floor(S.defaultWalkSpeed or 16), 16, 150)
-local speedBtn = F.createButton(playerPage, F.formatToggleText("WalkSpeed", S.speedEnabled == true), 8)
+local speedBtn = F.createButton(playerPage, F.formatToggleText("⚡ WalkSpeed", S.speedEnabled == true), 8)
 local cfSpeedBtn = F.createButton(playerPage, S.cframeSpeedBypass and "Speed Mode: CFrame Bypass" or "Speed Mode: Humanoid", 40)
 
 F.createSlider(playerPage, "WalkSpeed Value", 72, 88, 16, 150, initSpdVal, function(val)
@@ -34,7 +34,7 @@ end)
 
 speedBtn.MouseButton1Click:Connect(function()
     S.speedEnabled = not S.speedEnabled
-    speedBtn.Text = F.formatToggleText("WalkSpeed", S.speedEnabled)
+    speedBtn.Text = F.formatToggleText("⚡ WalkSpeed", S.speedEnabled)
     if not S.bodyLockActive and F.syncHumanoidWalkSpeed then
         F.syncHumanoidWalkSpeed()
     end
@@ -51,7 +51,7 @@ cfSpeedBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-local flyBtn = F.createButton(playerPage, F.formatToggleText("Fly", S.flyEnabled == true), 104)
+local flyBtn = F.createButton(playerPage, F.formatToggleText("🕊️ Fly", S.flyEnabled == true), 104)
 UI.flyBtn = flyBtn
 F.createSlider(playerPage, "Fly Speed", 134, 150, 20, 180, S.flySpeed or 50, function(val) S.flySpeed = val end)
 
@@ -61,7 +61,7 @@ flyBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-local noclipBtn = F.createButton(playerPage, F.formatToggleText("NoClip", S.noclipEnabled == true), 166)
+local noclipBtn = F.createButton(playerPage, F.formatToggleText("👻 NoClip", S.noclipEnabled == true), 166)
 UI.noclipBtn = noclipBtn
 noclipBtn.MouseButton1Click:Connect(function()
     if F.setNoclipState then
@@ -69,7 +69,7 @@ noclipBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-local freezeBtn = F.createButton(playerPage, F.formatToggleText("Freeze Player", S.freezeEnabled == true), 200)
+local freezeBtn = F.createButton(playerPage, F.formatToggleText("❄️ Freeze Player", S.freezeEnabled == true), 200)
 UI.freezeBtn = freezeBtn
 freezeBtn.MouseButton1Click:Connect(function()
     if F.setFreezeState then
@@ -77,10 +77,10 @@ freezeBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-local jumpBtn = F.createButton(playerPage, F.formatToggleText("Inf Jump", S.infJumpEnabled == true), 234)
+local jumpBtn = F.createButton(playerPage, F.formatToggleText("⬆️ Inf Jump", S.infJumpEnabled == true), 234)
 jumpBtn.MouseButton1Click:Connect(function()
     S.infJumpEnabled = not S.infJumpEnabled
-    jumpBtn.Text = F.formatToggleText("Inf Jump", S.infJumpEnabled)
+    jumpBtn.Text = F.formatToggleText("⬆️ Inf Jump", S.infJumpEnabled)
     if not S.infJumpEnabled then
         heldJumpTouch = nil
         heldJumpOrigin = nil
@@ -90,7 +90,7 @@ jumpBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-local airBtn = F.createButton(playerPage, F.formatToggleText("Air Walk", S.airwalkEnabled == true), 268)
+local airBtn = F.createButton(playerPage, F.formatToggleText("🌬️ Air Walk", S.airwalkEnabled == true), 268)
 
 local function createHeightStepButton(isIncrease, labelText, xScale, yPos)
     local b = Instance.new("TextButton", playerPage)
@@ -161,7 +161,7 @@ local airIncBtn = createHeightStepButton(true, "Increase", 0.52, 302)
 
 airBtn.MouseButton1Click:Connect(function()
     S.airwalkEnabled = not S.airwalkEnabled
-    airBtn.Text = F.formatToggleText("Air Walk", S.airwalkEnabled)
+    airBtn.Text = F.formatToggleText("🌬️ Air Walk", S.airwalkEnabled)
     local myHrp = F.getHRP(S.player)
     if S.airwalkEnabled and myHrp then
         S.targetY = myHrp.Position.Y

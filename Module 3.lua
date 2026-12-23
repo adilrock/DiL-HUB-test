@@ -20,6 +20,33 @@ F.createButton = function(parent, text, y, customColor)
     b.TextTransparency = 1; b.Text = text; b.AutoButtonColor = true
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
 
+    -- Press feedback animation
+    local pressScale = Instance.new("UIScale", b)
+    pressScale.Scale = 1
+    local pressTween = nil
+    local function animatePress(target)
+        if not pressScale or not pressScale.Parent then return end
+        if pressTween then pcall(function() pressTween:Cancel() end) end
+        local okTw, tw = pcall(function()
+            return Svc.TweenService:Create(
+                pressScale,
+                TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                { Scale = target }
+            )
+        end)
+        if okTw and tw then
+            pressTween = tw
+            tw:Play()
+        else
+            pressScale.Scale = target
+        end
+    end
+    b.MouseButton1Down:Connect(function() animatePress(0.96) end)
+    b.MouseButton1Up:Connect(function() animatePress(1) end)
+    b.MouseLeave:Connect(function()
+        if pressScale and pressScale.Parent and pressScale.Scale ~= 1 then animatePress(1) end
+    end)
+
     local btnStroke = Instance.new("UIStroke", b)
     btnStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; btnStroke.Color = THEME.DARK_LIGHT; btnStroke.Thickness = 1.2
 

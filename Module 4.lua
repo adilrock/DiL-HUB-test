@@ -221,7 +221,7 @@ F.setNoclipState = function(state)
     if S.noclipEnabled == state then return end
     S.noclipEnabled = state
     if UI.noclipBtn then
-        UI.noclipBtn.Text = F.formatToggleText("NoClip", state)
+        UI.noclipBtn.Text = F.formatToggleText("👻 NoClip", state)
     end
     if state then
         for part in pairs(cachedCharParts) do
@@ -235,7 +235,7 @@ end
 F.setFreezeState = function(state, silent)
     S.freezeEnabled = (state == true)
     if UI.freezeBtn then
-        UI.freezeBtn.Text = F.formatToggleText("Freeze Player", S.freezeEnabled)
+        UI.freezeBtn.Text = F.formatToggleText("❄️ Freeze Player", S.freezeEnabled)
     end
     local myHrp = F.getHRP(S.player)
     if S.freezeEnabled and myHrp then
@@ -256,7 +256,7 @@ end
 F.setFlyState = function(state)
     S.flyEnabled = (state == true)
     if UI.flyBtn then
-        UI.flyBtn.Text = F.formatToggleText("Fly", S.flyEnabled)
+        UI.flyBtn.Text = F.formatToggleText("🕊️ Fly", S.flyEnabled)
     end
     local myHrp = F.getHRP(S.player)
     if S.flyEnabled and myHrp then

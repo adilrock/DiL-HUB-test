@@ -21,10 +21,10 @@ pcall(function()
     end
 end)
 
-local tpMasterBtn = F.createButton(tpPage, F.formatToggleText("Teleport", S.tpEnabled), 8)
+local tpMasterBtn = F.createButton(tpPage, F.formatToggleText("🌀 Teleport", S.tpEnabled), 8)
 tpMasterBtn.MouseButton1Click:Connect(function()
     S.tpEnabled = not S.tpEnabled
-    tpMasterBtn.Text = F.formatToggleText("Teleport", S.tpEnabled)
+    tpMasterBtn.Text = F.formatToggleText("🌀 Teleport", S.tpEnabled)
     if not S.tpEnabled and S.activeTween then
         pcall(function() S.activeTween:Cancel() end)
         S.activeTween = nil
@@ -42,7 +42,7 @@ F.createSlider(tpPage, "Tween Speed", 72, 88, 25, 350, initTweenVal, function(va
     S.tweenSpeed = val
 end)
 
-local clickTpBtn = F.createButton(tpPage, F.formatToggleText("🖱️ Click-TP", false), 104)
+local clickTpBtn = F.createButton(tpPage, F.formatToggleText("🎯 Click-TP", false), 104)
 
 local mobileTapPaused = false
 local mobClickPill = Instance.new("Frame", UI.gui)
@@ -97,7 +97,7 @@ end
 local function setClickTpState(state)
     if S.clickTpEnabled == state then return end
     S.clickTpEnabled = state
-    clickTpBtn.Text = F.formatToggleText("🖱️ Click-TP", state)
+    clickTpBtn.Text = F.formatToggleText("🎯 Click-TP", state)
 
     if state then
         mobileTapPaused = false

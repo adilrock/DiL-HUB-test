@@ -523,14 +523,14 @@ end)
 setInfZoomState(true)
 
 -- 9. Anti-Void (Default: ON)
-local antiVoidBtn = createUtilityRow(F.formatToggleText("🛡️ Anti-Void", true), 2)
+local antiVoidBtn = createUtilityRow(F.formatToggleText("🚧 Anti-Void", true), 2)
 UI.antiVoidBtn = antiVoidBtn
 
 local function setAntiVoidState(state)
   local want = (state == true)
   S.antiVoidEnabled = want
   if antiVoidBtn and antiVoidBtn.Parent then
-    antiVoidBtn.Text = F.formatToggleText("🛡️ Anti-Void", want)
+    antiVoidBtn.Text = F.formatToggleText("🚧 Anti-Void", want)
   end
   if want then
     local myHrp = F.getHRP(S.player)
@@ -572,7 +572,7 @@ refreshUtilityGroupBtn()
 
 -- 11. Admin Guard (Default: Notify)
 local GUARD_MODES = { "Notify", "Auto-Hop", "OFF" }
-local adminGuardBtn = F.createButton(miscPage, "🚨 Admin Guard: " .. tostring(S.adminGuardMode), 178)
+local adminGuardBtn = F.createButton(miscPage, "🛡️ Admin Guard: " .. tostring(S.adminGuardMode), 178)
 UI.adminGuardBtn = adminGuardBtn
 
 adminGuardBtn.MouseButton1Click:Connect(function()
@@ -584,7 +584,7 @@ adminGuardBtn.MouseButton1Click:Connect(function()
     if F.setAdminGuardMode then pcall(F.setAdminGuardMode, S.adminGuardMode) end
     if S.adminGuardMode ~= "OFF" and F.scanServerAdmins then pcall(F.scanServerAdmins) end
   end
-  adminGuardBtn.Text = "🚨 Admin Guard: " .. tostring(S.adminGuardMode)
+  adminGuardBtn.Text = "🛡️ Admin Guard: " .. tostring(S.adminGuardMode)
   if F.Notify then
     F.Notify("Admin Guard", "Mode diubah ke: " .. tostring(S.adminGuardMode), 2)
   end
@@ -592,7 +592,7 @@ end)
 
 -- 12. Respawn (In-Place Void-Safe) & Rejoin
 local respawnBtn = createHalfButton("🔄 Respawn", 0.05, 212, THEME.CARD)
-local rejoinBtn = createHalfButton("🔁 Rejoin", 0.52, 212, THEME.PRIMARY)
+local rejoinBtn = createHalfButton("♻️ Rejoin", 0.52, 212, THEME.PRIMARY)
 
 local pendingRespawnCF = nil
 local pendingRespawnCamCF = nil
@@ -857,7 +857,7 @@ end)
 
 -- 13. Hop Normal & Low Server
 local hopNormalBtn = createHalfButton("🌐 Hop Normal", 0.05, 244, THEME.CARD)
-local hopLowBtn = createHalfButton("🔉 Low Server", 0.52, 244, THEME.SECONDARY)
+local hopLowBtn = createHalfButton("👥 Low Server", 0.52, 244, THEME.SECONDARY)
 
 local hoppingBusy = false
 local function fallbackServerHop(preferLow)

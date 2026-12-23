@@ -317,6 +317,22 @@ Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
 local mainStroke = Instance.new("UIStroke", main)
 mainStroke.Color = THEME.DARK_LIGHT; mainStroke.Thickness = 1.5
 
+-- Top accent bar with gradient (header upgrade)
+local topAccent = Instance.new("Frame", main)
+topAccent.Name = randomString(7)
+topAccent.Size = UDim2.new(1, -24, 0, 3)
+topAccent.Position = UDim2.new(0, 12, 0, 3)
+topAccent.BackgroundColor3 = Color3.new(1, 1, 1)
+topAccent.BorderSizePixel = 0
+topAccent.ZIndex = 6
+Instance.new("UICorner", topAccent).CornerRadius = UDim.new(1, 0)
+local accentGrad = Instance.new("UIGradient", topAccent)
+accentGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, THEME.PRIMARY),
+    ColorSequenceKeypoint.new(0.5, THEME.CYAN_TEXT),
+    ColorSequenceKeypoint.new(1, THEME.PURPLE)
+})
+
 local uiScale = Instance.new("UIScale", main)
 UI.main = main
 UI.uiScale = uiScale
@@ -560,6 +576,12 @@ title.TextYAlignment = Enum.TextYAlignment.Center
 title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 title.TextStrokeTransparency = 0.42
 title.ZIndex = 5
+local titleGrad = Instance.new("UIGradient", title)
+titleGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(125, 211, 252)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
+})
 UI.titleLabel = title
 
 local min = Instance.new("TextButton", main)
@@ -578,12 +600,18 @@ local headerBadge = Instance.new("Frame", main)
 headerBadge.Name = randomString(9)
 headerBadge.Size = UDim2.new(1, -16, 0, 22)
 headerBadge.Position = UDim2.new(0, 8, 0, 34)
-headerBadge.BackgroundColor3 = Color3.fromRGB(10, 16, 26)
+headerBadge.BackgroundColor3 = Color3.new(1, 1, 1)
 headerBadge.BackgroundTransparency = 0.04
 headerBadge.BorderSizePixel = 0
 headerBadge.Active = false
 headerBadge.ZIndex = 4
 Instance.new("UICorner", headerBadge).CornerRadius = UDim.new(0, 6)
+local badgeGrad = Instance.new("UIGradient", headerBadge)
+badgeGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 16, 26)),
+    ColorSequenceKeypoint.new(0.55, Color3.fromRGB(16, 34, 60)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(30, 24, 62))
+})
 local badgeStroke = Instance.new("UIStroke", headerBadge)
 badgeStroke.Color = Color3.fromRGB(72, 202, 255)
 badgeStroke.Thickness = 1.15
@@ -630,6 +658,31 @@ playersLabel.TextYAlignment = Enum.TextYAlignment.Center
 playersLabel.TextWrapped = false
 playersLabel.ZIndex = 5
 
+-- Live FPS chip in header
+local fpsChip = Instance.new("Frame", main)
+fpsChip.Name = randomString(7)
+fpsChip.Size = UDim2.new(0, 48, 0, 22)
+fpsChip.Position = UDim2.new(0, 8, 0, 6)
+fpsChip.BackgroundColor3 = THEME.CARD
+fpsChip.BorderSizePixel = 0
+fpsChip.ZIndex = 5
+Instance.new("UICorner", fpsChip).CornerRadius = UDim.new(0, 6)
+local fpsStroke = Instance.new("UIStroke", fpsChip)
+fpsStroke.Color = THEME.DARK_LIGHT
+fpsStroke.Thickness = 1
+fpsStroke.Transparency = 0.4
+
+local fpsLabel = Instance.new("TextLabel", fpsChip)
+fpsLabel.Size = UDim2.new(1, 0, 1, 0)
+fpsLabel.BackgroundTransparency = 1
+fpsLabel.Font = Enum.Font.GothamBold
+fpsLabel.TextSize = 10
+fpsLabel.TextColor3 = THEME.CYAN_TEXT
+fpsLabel.Text = "FPS --"
+fpsLabel.ZIndex = 6
+UI.fpsChip = fpsChip
+UI.fpsLabel = fpsLabel
+
 F.updateServerHeaderInfo = function()
     if not serverLabel or not serverLabel.Parent then return end
     local curP = #Svc.Players:GetPlayers()
@@ -648,6 +701,30 @@ task.defer(F.updateServerHeaderInfo)
 F.TrackConn(headerBadge:GetPropertyChangedSignal("AbsoluteSize"):Connect(F.updateServerHeaderInfo))
 F.TrackConn(Svc.Players.PlayerAdded:Connect(function() task.defer(F.updateServerHeaderInfo) end))
 F.TrackConn(Svc.Players.PlayerRemoving:Connect(function() task.defer(F.updateServerHeaderInfo) end))
+
+local fpsFrames, fpsElapsed, fpsLastShown = 0, 0, -1
+F.updateFpsChip = function(fps)
+    if not fpsLabel or not fpsLabel.Parent then return end
+    local v = math.floor(tonumber(fps) or 0)
+    if v == fpsLastShown then return end
+    fpsLastShown = v
+    local col = (v >= 50 and THEME.SECONDARY) or (v >= 28 and THEME.WARNING) or THEME.DANGER
+    fpsLabel.Text = "FPS " .. tostring(v)
+    fpsLabel.TextColor3 = col
+    fpsStroke.Color = col
+    fpsStroke.Transparency = 0.35
+end
+task.spawn(function()
+    while Hub.Alive ~= false and fpsLabel and fpsLabel.Parent do
+        local dt = Svc.RunService.RenderStepped:Wait()
+        fpsFrames = fpsFrames + 1
+        fpsElapsed = fpsElapsed + dt
+        if fpsElapsed >= 0.5 then
+            F.updateFpsChip(fpsFrames / fpsElapsed)
+            fpsFrames, fpsElapsed = 0, 0
+        end
+    end
+end)
 
 local iconPressPos = nil
 local iconWasDragged = false
@@ -672,9 +749,80 @@ F.TrackConn(Svc.UIS.InputEnded:Connect(function(input)
 end))
 F.makeDraggable(icon, icon)
 
+-- Smooth slide animation for open / close
+local mainAnimToken = 0
+local mainAnimTween = nil
+
+local function cancelMainAnim()
+    mainAnimToken = mainAnimToken + 1
+    if mainAnimTween then
+        pcall(function() mainAnimTween:Cancel() end)
+        mainAnimTween = nil
+    end
+    return mainAnimToken
+end
+
+local function openMainAnimated(doCenter)
+    local token = cancelMainAnim()
+    if doCenter then centerMainWindow() end
+    cancelIconFallbackTimer()
+    hideIconFallback()
+    F.clampGuiToViewport(main)
+    local finalPos = main.Position
+    local startPos = UDim2.new(finalPos.X.Scale, finalPos.X.Offset, finalPos.Y.Scale, finalPos.Y.Offset + 16)
+    main.Position = startPos
+    main.Visible = true
+    icon.Visible = false
+    local okTw, tw = pcall(function()
+        return Svc.TweenService:Create(
+            main,
+            TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+            { Position = finalPos }
+        )
+    end)
+    if okTw and tw then
+        mainAnimTween = tw
+        tw:Play()
+        F.TrackConn(tw.Completed:Connect(function(state)
+            if token ~= mainAnimToken or Hub.Alive == false then return end
+            if state == Enum.PlaybackState.Completed then
+                main.Position = finalPos
+            end
+        end))
+    else
+        main.Position = finalPos
+    end
+end
+
+local function closeMainAnimated()
+    if not main.Visible then return end
+    local token = cancelMainAnim()
+    local finalPos = main.Position
+    local outPos = UDim2.new(finalPos.X.Scale, finalPos.X.Offset, finalPos.Y.Scale, finalPos.Y.Offset + 14)
+    local okTw, tw = pcall(function()
+        return Svc.TweenService:Create(
+            main,
+            TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+            { Position = outPos }
+        )
+    end)
+    local function finishHide()
+        if token ~= mainAnimToken or Hub.Alive == false then return end
+        main.Position = finalPos
+        main.Visible = false
+        showMinimizedIcon()
+    end
+    if okTw and tw then
+        mainAnimTween = tw
+        tw:Play()
+        task.delay(0.14, finishHide)
+    else
+        finishHide()
+    end
+end
+
 min.MouseButton1Click:Connect(function()
-    main.Visible = false
-    showMinimizedIcon()
+    closeMainAnimated()
 end)
 
 icon.MouseButton1Click:Connect(function()
@@ -682,35 +830,56 @@ icon.MouseButton1Click:Connect(function()
         iconWasDragged = false
         return
     end
-    cancelIconFallbackTimer()
-    hideIconFallback()
-    main.Visible = true
-    icon.Visible = false
-    F.clampGuiToViewport(main)
+    openMainAnimated(false)
 end)
 
 F.TrackConn(Svc.UIS.InputBegan:Connect(function(input, gpe)
     if not gpe and not Svc.UIS:GetFocusedTextBox() and F.isHotkey(input, "toggleUI") then
         if main.Visible then
-            main.Visible = false
-            showMinimizedIcon()
+            closeMainAnimated()
         else
-            centerMainWindow()
-            cancelIconFallbackTimer()
-            hideIconFallback()
-            main.Visible = true
-            icon.Visible = false
-            F.clampGuiToViewport(main)
+            openMainAnimated(true)
         end
     end
 end))
+
+local TAB_ICONS = {
+    PLAYER = "👤",
+    TELEPORT = "🌀",
+    SUMMIT = "⛰️",
+    MISC = "🛠️"
+}
 
 local tabs = Instance.new("Frame", main)
 tabs.Size = UDim2.new(1, 0, 0, 30)
 tabs.Position = UDim2.new(0, 0, 0, 62)
 tabs.BackgroundColor3 = THEME.LIGHT
 tabs.BorderSizePixel = 0
+tabs.ClipsDescendants = true
 UI.tabs = tabs
+
+local tabBottomLine = Instance.new("Frame", tabs)
+tabBottomLine.Size = UDim2.new(1, 0, 0, 1)
+tabBottomLine.Position = UDim2.new(0, 0, 1, -1)
+tabBottomLine.BackgroundColor3 = THEME.DARK_LIGHT
+tabBottomLine.BorderSizePixel = 0
+tabBottomLine.ZIndex = 2
+
+local tabIndicator = Instance.new("Frame", tabs)
+tabIndicator.Name = randomString(7)
+tabIndicator.AnchorPoint = Vector2.new(0, 1)
+tabIndicator.Size = UDim2.new(0, 0, 0, 3)
+tabIndicator.Position = UDim2.new(0, 0, 1, 0)
+tabIndicator.BackgroundColor3 = Color3.new(1, 1, 1)
+tabIndicator.BorderSizePixel = 0
+tabIndicator.ZIndex = 3
+Instance.new("UICorner", tabIndicator).CornerRadius = UDim.new(1, 0)
+local tabIndicatorGrad = Instance.new("UIGradient", tabIndicator)
+tabIndicatorGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, THEME.PRIMARY),
+    ColorSequenceKeypoint.new(1, THEME.CYAN_TEXT)
+})
+local tabIndicatorTween = nil
 
 local pages = Instance.new("Frame", main)
 pages.Size = UDim2.new(1, 0, 1, -96)
@@ -719,25 +888,63 @@ pages.BackgroundTransparency = 1
 UI.pages = pages
 
 local tabEntries = {}
+local activeTabEntry = nil
+
+local function moveTabIndicator(entry, instant)
+    if not entry or not tabIndicator then return end
+    local targetPos = UDim2.new(entry.btn.Position.X.Scale, 0, 1, 0)
+    local targetSize = UDim2.new(entry.btn.Size.X.Scale, 0, 0, 3)
+    if tabIndicatorTween then
+        pcall(function() tabIndicatorTween:Cancel() end)
+        tabIndicatorTween = nil
+    end
+    if instant then
+        tabIndicator.Position = targetPos
+        tabIndicator.Size = targetSize
+        return
+    end
+    local okTw, tw = pcall(function()
+        return Svc.TweenService:Create(
+            tabIndicator,
+            TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+            { Position = targetPos, Size = targetSize }
+        )
+    end)
+    if okTw and tw then
+        tabIndicatorTween = tw
+        tw:Play()
+    else
+        tabIndicator.Position = targetPos
+        tabIndicator.Size = targetSize
+    end
+end
 
 local function refreshTabLayout()
     local total = #tabEntries
     if total == 0 then return end
     local wScale = 1 / total
-    local fontSz = (total > 4) and 9 or 10
+    local fontSz = (total > 3) and 9 or 10
     for idx, item in ipairs(tabEntries) do
         item.btn.Size = UDim2.new(wScale, 0, 1, 0)
         item.btn.Position = UDim2.new((idx - 1) * wScale, 0, 0, 0)
         item.btn.TextSize = fontSz
     end
+    if activeTabEntry then
+        moveTabIndicator(activeTabEntry, true)
+    end
 end
 
-F.switchTab = function(targetKey)
+F.switchTab = function(targetKey, instant)
+    local matched = nil
     for idx, item in ipairs(tabEntries) do
         local isMatch = (item.name == targetKey) or (idx == targetKey) or (item.page == targetKey)
         item.page.Visible = isMatch
-        item.btn.BackgroundColor3 = isMatch and THEME.PRIMARY or THEME.CARD
-        item.btn.TextColor3 = isMatch and Color3.new(1, 1, 1) or THEME.SUBTEXT
+        item.btn.TextColor3 = isMatch and THEME.CYAN_TEXT or THEME.SUBTEXT
+        if isMatch then matched = item end
+    end
+    if matched then
+        activeTabEntry = matched
+        moveTabIndicator(matched, instant == true)
     end
 end
 
@@ -751,8 +958,9 @@ F.registerTab = function(tabName, exactCanvasY)
     end
 
     local b = Instance.new("TextButton", tabs)
-    b.Text = key
-    b.BackgroundColor3 = THEME.CARD
+    local iconPrefix = TAB_ICONS[key]
+    b.Text = iconPrefix and (iconPrefix .. " " .. key) or key
+    b.BackgroundColor3 = THEME.LIGHT
     b.TextColor3 = THEME.SUBTEXT
     b.Font = Enum.Font.GothamBold
     b.TextSize = 10
@@ -777,7 +985,7 @@ F.registerTab = function(tabName, exactCanvasY)
 
     refreshTabLayout()
     if #tabEntries == 1 then
-        F.switchTab(sf)
+        F.switchTab(sf, true)
     end
 
     return sf
