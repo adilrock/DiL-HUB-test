@@ -62,16 +62,6 @@ pcall(function()
     end
 end)
 
-env.__dil_clear_cache = function()
-    pcall(function()
-        if type(listfiles) == "function" and type(delfile) == "function" and type(isfolder) == "function" and isfolder(CACHE_DIR) then
-            for _, f in ipairs(listfiles(CACHE_DIR)) do
-                pcall(delfile, f)
-            end
-        end
-    end)
-end
-
 local function urlEncodeSegment(seg)
     local s = tostring(seg or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", "")
     s = s:gsub("%%", "%%25"):gsub(" ", "%%20"):gsub("#", "%%23")

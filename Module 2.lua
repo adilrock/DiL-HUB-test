@@ -690,7 +690,7 @@ icon.MouseButton1Click:Connect(function()
 end)
 
 F.TrackConn(Svc.UIS.InputBegan:Connect(function(input, gpe)
-    if not gpe and not S.bindingHotkey and not Svc.UIS:GetFocusedTextBox() and F.isHotkey(input, "toggleUI") then
+    if not gpe and not Svc.UIS:GetFocusedTextBox() and F.isHotkey(input, "toggleUI") then
         if main.Visible then
             main.Visible = false
             showMinimizedIcon()
@@ -787,6 +787,6 @@ UI.playerPage = F.registerTab("PLAYER", 424)
 UI.tpPage = F.registerTab("TELEPORT", 504)
 UI.teleportPage = UI.tpPage
 UI.summitPage = F.registerTab("SUMMIT", 315)
-UI.miscPage = F.registerTab("MISC", 695)
+UI.miscPage = F.registerTab("MISC", 350)
 
 return true

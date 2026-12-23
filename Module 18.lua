@@ -5,9 +5,9 @@ if not Hub then return end
 local Svc, S, THEME, UI, F = Hub.Services, Hub.State, Hub.THEME, Hub.UI, Hub.Funcs
 local track = F.TrackConn or function(c) return c end
 
-local miscPage = UI.miscPage or F.registerTab("MISC", 695)
+local miscPage = UI.miscPage or F.registerTab("MISC", 350)
 UI.miscPage = miscPage
-miscPage.CanvasSize = UDim2.new(0, 0, 0, 695)
+miscPage.CanvasSize = UDim2.new(0, 0, 0, 350)
 
 S.fpsBoosted = false
 S.instantEnabled = true
@@ -925,77 +925,6 @@ copyJobBtn.MouseButton1Click:Connect(function()
 end)
 
 
--- 15. Hotkey Settings (bisa diubah)
-local HOTKEY_ROWS = {
-  { action = "toggleUI", label = "UI Toggle" },
-  { action = "freecam", label = "Freecam" },
-  { action = "panic", label = "Panic Unload" }
-}
-local hkButtons = {}
-
-local function hotkeyDisplayText(action)
-  local keyName = (F.getHotkey and F.getHotkey(action)) or "?"
-  if action == "freecam" then return "Alt + " .. tostring(keyName) end
-  return tostring(keyName)
-end
-
-local function refreshHotkeyButtons()
-  for _, row in ipairs(HOTKEY_ROWS) do
-    local btn = hkButtons[row.action]
-    if btn and btn.Parent then
-      if S.bindingHotkey == row.action then
-        btn.Text = "⌨️ " .. row.label .. ": tekan tombol... (Esc batal)"
-      else
-        btn.Text = "⌨️ " .. row.label .. ": " .. hotkeyDisplayText(row.action)
-      end
-    end
-  end
-end
-
-local hkTitle = Instance.new("TextLabel", miscPage)
-hkTitle.Size = UDim2.new(0.9, 0, 0, 16)
-hkTitle.Position = UDim2.new(0.05, 0, 0, 346)
-hkTitle.BackgroundTransparency = 1
-hkTitle.Text = "HOTKEY (klik lalu tekan tombol baru)"
-hkTitle.TextColor3 = THEME.SUBTEXT
-hkTitle.Font = Enum.Font.GothamBold
-hkTitle.TextSize = 9
-hkTitle.TextXAlignment = Enum.TextXAlignment.Left
-
-for idx, row in ipairs(HOTKEY_ROWS) do
-  local btn = F.createButton(miscPage, "⌨️ " .. row.label, 366 + ((idx - 1) * 32), THEME.CARD)
-  hkButtons[row.action] = btn
-  btn.MouseButton1Click:Connect(function()
-    if S.bindingHotkey == row.action then
-      S.bindingHotkey = nil
-    else
-      S.bindingHotkey = row.action
-    end
-    refreshHotkeyButtons()
-  end)
-end
-refreshHotkeyButtons()
-
-track(Svc.UIS.InputBegan:Connect(function(input, gpe)
-  if not S.bindingHotkey or gpe then return end
-  if Svc.UIS:GetFocusedTextBox() then return end
-  if input.KeyCode == Enum.KeyCode.Unknown then return end
-  local action = S.bindingHotkey
-  if input.KeyCode == Enum.KeyCode.Escape then
-    S.bindingHotkey = nil
-    refreshHotkeyButtons()
-    return
-  end
-  if F.setHotkey and F.setHotkey(action, input.KeyCode.Name) then
-    -- Clear after this input event so other key handlers skip it too.
-    task.defer(function()
-      S.bindingHotkey = nil
-      refreshHotkeyButtons()
-    end)
-    if F.Notify then F.Notify("Hotkey", "Hotkey disimpan: " .. tostring(input.KeyCode.Name), 2) end
-  end
-end))
-
 -- 16. Panic Unload [End] & Full Environment Teardown
 local panicBtn = F.createButton(miscPage, "⚠️ Panic Unload [End]", 310, THEME.DANGER)
 local unloadingNow = false
@@ -1012,7 +941,6 @@ local function restoreMiscEnvironment()
     pcall(function() camTypeConn:Disconnect() end)
     camTypeConn = nil
   end
-  S.bindingHotkey = nil
   if F.stopLayout then pcall(F.stopLayout) end
   if S.freecamEnabled and F.setFreecamState then
     pcall(F.setFreecamState, false)
@@ -1052,7 +980,7 @@ F.triggerPanicUnload = triggerPanicUnload
 panicBtn.MouseButton1Click:Connect(triggerPanicUnload)
 
 track(Svc.UIS.InputBegan:Connect(function(input, gpe)
-  if gpe or S.bindingHotkey or Svc.UIS:GetFocusedTextBox() then return end
+  if gpe or Svc.UIS:GetFocusedTextBox() then return end
   if F.isHotkey and F.isHotkey(input, "panic") then
     triggerPanicUnload()
   end
@@ -1063,100 +991,5 @@ track({
     restoreMiscEnvironment()
   end
 })
-
--- Extra settings (saran 5, 8, 9, 10)
-local clearCacheBtn = F.createButton(miscPage, "🧹 Clear Module Cache", 462, THEME.DANGER)
-clearCacheBtn.MouseButton1Click:Connect(function()
-  if env.__dil_clear_cache then pcall(env.__dil_clear_cache) end
-  if F.Notify then F.Notify("Cache", "Cache modul dihapus. Reload script untuk unduh ulang.", 3) end
-end)
-
-local afkIntervalBtn = F.createButton(miscPage, "⏱️ Anti-AFK Interval: " .. tostring(S.antiAfkInterval or 60) .. "s", 494)
-afkIntervalBtn.MouseButton1Click:Connect(function()
-  local presets = { 30, 45, 60, 90, 120 }
-  local cur = tonumber(S.antiAfkInterval) or 60
-  local nextVal = presets[1]
-  for i, v in ipairs(presets) do
-    if v == cur then nextVal = presets[(i % #presets) + 1]; break end
-  end
-  if F.setAntiAfkInterval then pcall(F.setAntiAfkInterval, nextVal) end
-  S.antiAfkInterval = nextVal
-  if afkIntervalBtn and afkIntervalBtn.Parent then
-    afkIntervalBtn.Text = "⏱️ Anti-AFK Interval: " .. tostring(nextVal) .. "s"
-  end
-end)
-
-local espDistBtn = F.createButton(miscPage, "👁️ ESP Jarak Max: " .. tostring(S.espMaxDistance or 2500) .. "m", 526)
-espDistBtn.MouseButton1Click:Connect(function()
-  local presets = { 250, 500, 1000, 2500, 5000 }
-  local cur = tonumber(S.espMaxDistance) or 2500
-  local nextVal = presets[1]
-  for i, v in ipairs(presets) do
-    if v == cur then nextVal = presets[(i % #presets) + 1]; break end
-  end
-  S.espMaxDistance = nextVal
-  if espDistBtn and espDistBtn.Parent then
-    espDistBtn.Text = "👁️ ESP Jarak Max: " .. tostring(nextVal) .. "m"
-  end
-  if F.updateESP then pcall(F.updateESP) end
-end)
-
-local espTeamBtn = F.createButton(miscPage, "👁️ ESP Tim: " .. tostring(S.espTeamFilter or "All"), 558)
-espTeamBtn.MouseButton1Click:Connect(function()
-  local presets = { "All", "Enemies", "Friends" }
-  local cur = tostring(S.espTeamFilter or "All")
-  local nextVal = presets[1]
-  for i, v in ipairs(presets) do
-    if v == cur then nextVal = presets[(i % #presets) + 1]; break end
-  end
-  S.espTeamFilter = nextVal
-  if espTeamBtn and espTeamBtn.Parent then
-    espTeamBtn.Text = "👁️ ESP Tim: " .. tostring(nextVal)
-  end
-  if F.updateESP then pcall(F.updateESP) end
-end)
-
-local espColorBtn = F.createButton(miscPage, "👁️ ESP Warna: " .. tostring(S.espBoxColor or "Default"), 590)
-espColorBtn.MouseButton1Click:Connect(function()
-  local presets = { "Default", "Red", "Green", "Blue", "Yellow", "Purple" }
-  local cur = tostring(S.espBoxColor or "Default")
-  local nextVal = presets[1]
-  for i, v in ipairs(presets) do
-    if v == cur then nextVal = presets[(i % #presets) + 1]; break end
-  end
-  S.espBoxColor = nextVal
-  if espColorBtn and espColorBtn.Parent then
-    espColorBtn.Text = "👁️ ESP Warna: " .. tostring(nextVal)
-  end
-  if F.updateESP then pcall(F.updateESP) end
-end)
-
-local fcSpeedBtn = F.createButton(miscPage, "🎥 Freecam Speed: " .. tostring(S.freecamSpeed or 48), 622)
-fcSpeedBtn.MouseButton1Click:Connect(function()
-  local presets = { 24, 48, 96, 192 }
-  local cur = tonumber(S.freecamSpeed) or 48
-  local nextVal = presets[1]
-  for i, v in ipairs(presets) do
-    if v == cur then nextVal = presets[(i % #presets) + 1]; break end
-  end
-  S.freecamSpeed = nextVal
-  if fcSpeedBtn and fcSpeedBtn.Parent then
-    fcSpeedBtn.Text = "🎥 Freecam Speed: " .. tostring(nextVal)
-  end
-end)
-
-local fcDistBtn = F.createButton(miscPage, "🎥 Freecam Jarak Max: " .. tostring(S.freecamMaxDistance or 500) .. "m", 654)
-fcDistBtn.MouseButton1Click:Connect(function()
-  local presets = { 100, 250, 500, 1000, 0 }
-  local cur = tonumber(S.freecamMaxDistance) or 500
-  local nextVal = presets[1]
-  for i, v in ipairs(presets) do
-    if v == cur then nextVal = presets[(i % #presets) + 1]; break end
-  end
-  S.freecamMaxDistance = nextVal
-  if fcDistBtn and fcDistBtn.Parent then
-    fcDistBtn.Text = "🎥 Freecam Jarak Max: " .. (nextVal == 0 and "Unlimited" or (tostring(nextVal) .. "m"))
-  end
-end)
 
 return true

@@ -360,14 +360,6 @@ task.spawn(function()
     end
 end)
 
-F.setAntiAfkInterval = function(seconds)
-    local v = tonumber(seconds)
-    if not v or v < 15 then v = 15 end
-    if v > 300 then v = 300 end
-    S.antiAfkInterval = v
-    if F.Notify then F.Notify("Anti-AFK", "Interval pulse: " .. v .. "s", 1.8) end
-end
-
 F.setAntiAfkState = function(state, silent)
     S.antiAFK = (state == true)
     afkState.anchorPos = nil
