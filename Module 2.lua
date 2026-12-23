@@ -358,11 +358,18 @@ iconImg.Image = logoAssetUrl
 iconImg.ScaleType = Enum.ScaleType.Fit
 iconImg.ZIndex = 2
 
+local iconFallbackToken = 0
+local logoEverReady = isLocalLogo
+
 local function isLogoTextureReady()
-    if isLocalLogo then return true end
-    if iconImg.IsLoaded then return true end
+    if logoEverReady then return true end
+    if iconImg.IsLoaded then
+        logoEverReady = true
+        return true
+    end
     local ok, sz = pcall(function() return iconImg.ContentImageSize end)
     if ok and typeof(sz) == "Vector2" and sz.X > 0 and sz.Y > 0 then
+        logoEverReady = true
         return true
     end
     return false
@@ -373,10 +380,32 @@ local function hideIconFallback()
     icon.BackgroundTransparency = 1
 end
 
-if not isLocalLogo then
-    iconImg:GetPropertyChangedSignal("IsLoaded"):Connect(function()
-        if isLogoTextureReady() then hideIconFallback() end
+local function cancelIconFallbackTimer()
+    iconFallbackToken = iconFallbackToken + 1
+end
+
+local function showMinimizedIcon()
+    cancelIconFallbackTimer()
+    hideIconFallback()
+    icon.Visible = true
+    F.clampGuiToViewport(icon)
+    if isLogoTextureReady() then return end
+    local myToken = iconFallbackToken
+    task.delay(1.5, function()
+        if not Hub.Alive or myToken ~= iconFallbackToken then return end
+        if not icon or not icon.Visible then return end
+        if isLogoTextureReady() then return end
+        iconFallbackTxt.Visible = true
+        icon.BackgroundTransparency = 1
     end)
+end
+
+if not isLocalLogo then
+    local function checkLogoReady()
+        if isLogoTextureReady() then hideIconFallback() end
+    end
+    iconImg:GetPropertyChangedSignal("IsLoaded"):Connect(checkLogoReady)
+    iconImg:GetPropertyChangedSignal("ContentImageSize"):Connect(checkLogoReady)
 end
 
 local baseResponsiveScale = 1.0
@@ -645,18 +674,7 @@ F.makeDraggable(icon, icon)
 
 min.MouseButton1Click:Connect(function()
     main.Visible = false
-    hideIconFallback()
-    icon.Visible = true
-    F.clampGuiToViewport(icon)
-
-    if not isLocalLogo then
-        task.delay(1.5, function()
-            if Hub.Alive and icon and icon.Visible and not isLogoTextureReady() then
-                iconFallbackTxt.Visible = true
-                icon.BackgroundTransparency = 0.15
-            end
-        end)
-    end
+    showMinimizedIcon()
 end)
 
 icon.MouseButton1Click:Connect(function()
@@ -664,6 +682,8 @@ icon.MouseButton1Click:Connect(function()
         iconWasDragged = false
         return
     end
+    cancelIconFallbackTimer()
+    hideIconFallback()
     main.Visible = true
     icon.Visible = false
     F.clampGuiToViewport(main)
@@ -673,11 +693,11 @@ F.TrackConn(Svc.UIS.InputBegan:Connect(function(input, gpe)
     if not gpe and not S.bindingHotkey and not Svc.UIS:GetFocusedTextBox() and F.isHotkey(input, "toggleUI") then
         if main.Visible then
             main.Visible = false
-            hideIconFallback()
-            icon.Visible = true
-            F.clampGuiToViewport(icon)
+            showMinimizedIcon()
         else
             centerMainWindow()
+            cancelIconFallbackTimer()
+            hideIconFallback()
             main.Visible = true
             icon.Visible = false
             F.clampGuiToViewport(main)
