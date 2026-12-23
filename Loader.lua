@@ -186,11 +186,15 @@ local function fetchAndCompileModule(item)
     local cachePath = CACHE_DIR .. "/" .. safeFileKey
     local cachedCopy = readLocalFile(cachePath)
     local chunkLabel = "=DiL_" .. item.slot .. "_" .. tostring(item.file)
+    local downloadTime = 0
+    local compileTime = 0
 
     local function tryCompileCandidate(rawCandidate, updateDisk)
         local clean = normalizeLuaSource(rawCandidate)
         if not clean then return nil, nil end
+        local compileStart = os.clock()
         local fn, compErr = compileFn(clean, chunkLabel)
+        compileTime = compileTime + (os.clock() - compileStart)
         if type(fn) == "function" then
             if updateDisk then
                 writeLocalFile(cachePath, clean, cachedCopy)
@@ -203,7 +207,7 @@ local function fetchAndCompileModule(item)
     if canUseInstantCache and cachedCopy then
         local fastFn = tryCompileCandidate(cachedCopy, false)
         if fastFn then
-            return fastFn, nil, true
+            return fastFn, nil, true, downloadTime, compileTime
         end
     end
 
@@ -220,14 +224,16 @@ local function fetchAndCompileModule(item)
             relPath,
             sessionBust
         )
+        local fetchStart = os.clock()
         local rawBody = httpFetch(rawUrl)
         if not rawBody then
             task.wait(0.15)
             rawBody = httpFetch(rawUrl .. "_r")
         end
+        downloadTime = downloadTime + (os.clock() - fetchStart)
         local fn, syntaxErr = tryCompileCandidate(rawBody, true)
         if fn then
-            return fn, nil, true
+            return fn, nil, true, downloadTime, compileTime
         end
         if syntaxErr then
             lastSyntaxErr = syntaxErr
@@ -236,17 +242,17 @@ local function fetchAndCompileModule(item)
     end
 
     if lastSyntaxErr then
-        return nil, string.format("[%s - %s] Syntax Error: %s", item.slot, item.file, lastSyntaxErr), false
+        return nil, string.format("[%s - %s] Syntax Error: %s", item.slot, item.file, lastSyntaxErr), false, downloadTime, compileTime
     end
 
     if cachedCopy then
         local fallbackFn = tryCompileCandidate(cachedCopy, false)
         if fallbackFn then
-            return fallbackFn, nil, false
+            return fallbackFn, nil, false, downloadTime, compileTime
         end
     end
 
-    return nil, string.format("[%s - %s] File '%s' tidak ditemukan di repo %s/%s", item.slot, item.name, item.file, owner, repo), false
+    return nil, string.format("[%s - %s] File '%s' tidak ditemukan di repo %s/%s", item.slot, item.name, item.file, owner, repo), false, downloadTime, compileTime
 end
 
 local totalModules = #MODULES
@@ -261,12 +267,14 @@ for w = 1, math.min(WORKER_COUNT, totalModules) do
             nextQueueIdx = myIdx + 1
 
             local item = MODULES[myIdx]
-            local fn, err, freshOk = fetchAndCompileModule(item)
+            local fn, err, freshOk, dlTime, cpTime = fetchAndCompileModule(item)
             results[myIdx] = {
                 ready = true,
                 fn = fn,
                 err = err,
-                freshOk = freshOk
+                freshOk = freshOk,
+                download = dlTime,
+                compile = cpTime
             }
         end
     end)
@@ -306,25 +314,33 @@ local okRun, fatalErr = pcall(function()
             allFreshSucceeded = false
         end
 
-        if DEBUG_MODE then
-            if slotRes.err then
-                warn(string.format("[DiL Debug] %s gagal dimuat: %s", item.slot, tostring(slotRes.err)))
-            else
-                warn(string.format("[DiL Debug] %s dimuat (%s)", item.slot, slotRes.freshOk and "fresh" or "cache"))
-            end
-        end
+        local dlMs = (tonumber(slotRes.download) or 0) * 1000
+        local cpMs = (tonumber(slotRes.compile) or 0) * 1000
 
         if not slotRes.fn then
             table.insert(failedModules, item.slot)
+            if DEBUG_MODE then
+                warn(string.format("[DiL Debug] %s gagal dimuat (unduh=%.1fms kompilasi=%.1fms): %s", item.slot, dlMs, cpMs, tostring(slotRes.err)))
+            end
             if item.critical then
                 error(slotRes.err or ("Gagal memuat modul kritis " .. item.slot), 0)
             else
                 notifyIssue(slotRes.err)
             end
         else
+            local execStart = os.clock()
             local okExec, execErr = xpcall(slotRes.fn, function(e)
                 return tostring(e)
             end)
+            local execMs = (os.clock() - execStart) * 1000
+            if DEBUG_MODE then
+                warn(string.format("[DiL Debug] %s dimuat (%s) unduh=%.1fms kompilasi=%.1fms eksekusi=%.1fms",
+                    item.slot,
+                    slotRes.freshOk and "fresh" or "cache",
+                    dlMs,
+                    cpMs,
+                    execMs))
+            end
             if not okExec then
                 local msg = string.format("[%s - %s] Runtime Error: %s", item.slot, item.file, tostring(execErr))
                 if DEBUG_MODE then warn("[DiL Debug] " .. msg) end
