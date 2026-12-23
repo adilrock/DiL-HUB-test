@@ -5,9 +5,9 @@ if not Hub then return end
 local Svc, S, THEME, UI, F = Hub.Services, Hub.State, Hub.THEME, Hub.UI, Hub.Funcs
 local track = F.TrackConn or function(c) return c end
 
-local miscPage = UI.miscPage or F.registerTab("MISC", 865)
+local miscPage = UI.miscPage or F.registerTab("MISC", 695)
 UI.miscPage = miscPage
-miscPage.CanvasSize = UDim2.new(0, 0, 0, 865)
+miscPage.CanvasSize = UDim2.new(0, 0, 0, 695)
 
 S.fpsBoosted = false
 S.instantEnabled = true
@@ -38,6 +38,156 @@ local function createHalfButton(label, xScale, yPos, bgColor)
   st.Thickness = 1
   st.Transparency = 0.86
   return b
+end
+
+-- ===== Utility Dropdown Group =====
+-- Fitur utilitas dikelompokkan dalam satu menu yang bisa membuka ke bawah atau ke atas.
+local UTILITY_ROW_H = 29
+local UTILITY_ROW_GAP = 4
+local UTILITY_PAD = 6
+local UTILITY_COUNT = 6
+local UTILITY_CONTENT_H = (UTILITY_PAD * 2) + (UTILITY_COUNT * UTILITY_ROW_H) + ((UTILITY_COUNT - 1) * UTILITY_ROW_GAP)
+
+local utilityGroupBtn = F.createButton(miscPage, "🛠️ Menu Utility (0/6 ON) ▼", 110, THEME.CARD)
+UI.utilityGroupBtn = utilityGroupBtn
+
+local utilityParent = miscPage.Parent or miscPage
+
+local utilityScrim = Instance.new("TextButton", utilityParent)
+utilityScrim.Name = F.randomString(9)
+utilityScrim.Size = UDim2.new(1, 0, 1, 0)
+utilityScrim.Position = UDim2.new(0, 0, 0, 0)
+utilityScrim.BackgroundTransparency = 1
+utilityScrim.Text = ""
+utilityScrim.AutoButtonColor = false
+utilityScrim.Visible = false
+utilityScrim.ZIndex = 55
+
+local utilityPanel = Instance.new("ScrollingFrame", utilityParent)
+utilityPanel.Name = F.randomString(9)
+utilityPanel.BackgroundColor3 = THEME.BG
+utilityPanel.BorderSizePixel = 0
+utilityPanel.ScrollBarThickness = 3
+utilityPanel.ScrollBarImageColor3 = THEME.PRIMARY
+utilityPanel.ScrollingDirection = Enum.ScrollingDirection.Y
+utilityPanel.CanvasSize = UDim2.new(0, 0, 0, UTILITY_CONTENT_H)
+utilityPanel.Visible = false
+utilityPanel.ZIndex = 60
+Instance.new("UICorner", utilityPanel).CornerRadius = UDim.new(0, 10)
+local utilityStroke = Instance.new("UIStroke", utilityPanel)
+utilityStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+utilityStroke.Color = THEME.DARK_LIGHT
+utilityStroke.Thickness = 1.2
+utilityStroke.Transparency = 0.1
+UI.utilityPanel = utilityPanel
+
+local utilityOpen = false
+local utilityRows = {}
+
+local function refreshUtilityGroupBtn()
+  if not utilityGroupBtn or not utilityGroupBtn.Parent then return end
+  local onCount = 0
+  for _, row in ipairs(utilityRows) do
+    if row and row.Parent and tostring(row.Text):match(":%s*ON%s*$") then
+      onCount = onCount + 1
+    end
+  end
+  utilityGroupBtn.Text = string.format("🛠️ Menu Utility (%d/%d ON) %s", onCount, #utilityRows, utilityOpen and "▲" or "▼")
+end
+
+local function createUtilityRow(text, idx, customColor)
+  local y = UTILITY_PAD + (idx - 1) * (UTILITY_ROW_H + UTILITY_ROW_GAP)
+  local b = F.createButton(utilityPanel, text, y, customColor)
+  b.Size = UDim2.new(1, -(UTILITY_PAD * 2), 0, UTILITY_ROW_H)
+  b.Position = UDim2.new(0, UTILITY_PAD, 0, y)
+  utilityRows[idx] = b
+  b:GetPropertyChangedSignal("Text"):Connect(function()
+    if Hub.Alive ~= false then refreshUtilityGroupBtn() end
+  end)
+  return b
+end
+
+local function hideUtilityPanel()
+  if not utilityOpen and not utilityPanel.Visible and not utilityScrim.Visible then return end
+  utilityOpen = false
+  utilityPanel.Visible = false
+  utilityScrim.Visible = false
+  refreshUtilityGroupBtn()
+end
+
+local function showUtilityPanel()
+  if utilityOpen then return end
+  local pages = UI.pages or miscPage.Parent
+  if not pages or not utilityGroupBtn.Parent then return end
+  local scale = (UI.uiScale and tonumber(UI.uiScale.Scale)) or 1
+  if scale <= 0 then scale = 1 end
+
+  local pagesAbs = pages.AbsolutePosition
+  local pagesSize = pages.AbsoluteSize
+  if pagesSize.Y <= 8 or pagesSize.X <= 8 then return end
+
+  local btnPos = utilityGroupBtn.AbsolutePosition
+  local btnSize = utilityGroupBtn.AbsoluteSize
+  local margin = 4 * scale
+  local gap = 4 * scale
+  local pagesTop = pagesAbs.Y + margin
+  local pagesBottom = pagesAbs.Y + pagesSize.Y - margin
+  local desiredPx = math.min(UTILITY_CONTENT_H * scale, pagesBottom - pagesTop)
+  local spaceBelow = pagesBottom - (btnPos.Y + btnSize.Y + gap)
+  local spaceAbove = (btnPos.Y - gap) - pagesTop
+
+  local openDown
+  if spaceBelow >= desiredPx then
+    openDown = true
+  elseif spaceAbove >= desiredPx then
+    openDown = false
+  else
+    openDown = spaceBelow >= spaceAbove
+  end
+
+  local sideSpace = openDown and spaceBelow or spaceAbove
+  local hPx = math.min(desiredPx, math.max(sideSpace, 0))
+  if hPx < math.min(40 * scale, desiredPx) then
+    hPx = desiredPx
+  end
+
+  local topPx = openDown and (btnPos.Y + btnSize.Y + gap) or (btnPos.Y - gap - hPx)
+  if topPx + hPx > pagesBottom then topPx = pagesBottom - hPx end
+  if topPx < pagesTop then topPx = pagesTop end
+
+  local leftPx = math.clamp(btnPos.X, pagesAbs.X + margin, pagesAbs.X + pagesSize.X - margin - btnSize.X)
+  local wPx = btnSize.X
+
+  utilityPanel.Size = UDim2.new(0, math.floor(wPx / scale + 0.5), 0, math.floor(hPx / scale + 0.5))
+  utilityPanel.Position = UDim2.new(
+    0, math.floor((leftPx - pagesAbs.X) / scale + 0.5),
+    0, math.floor((topPx - pagesAbs.Y) / scale + 0.5)
+  )
+  utilityPanel.Visible = true
+  utilityScrim.Visible = true
+  utilityOpen = true
+  refreshUtilityGroupBtn()
+end
+
+utilityGroupBtn.MouseButton1Click:Connect(function()
+  if utilityOpen then hideUtilityPanel() else showUtilityPanel() end
+end)
+track(utilityScrim.MouseButton1Click:Connect(hideUtilityPanel))
+track(miscPage:GetPropertyChangedSignal("Visible"):Connect(function()
+  if not miscPage.Visible then hideUtilityPanel() end
+end))
+track(miscPage:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+  if utilityOpen then hideUtilityPanel() end
+end))
+if UI.uiScale then
+  track(UI.uiScale:GetPropertyChangedSignal("Scale"):Connect(function()
+    if utilityOpen then hideUtilityPanel() end
+  end))
+end
+if UI.main and typeof(UI.main) == "Instance" and UI.main:IsA("GuiObject") then
+  track(UI.main:GetPropertyChangedSignal("Size"):Connect(function()
+    if utilityOpen then hideUtilityPanel() end
+  end))
 end
 
 -- 1. Chat Filter Box (Default: OFF)
@@ -133,7 +283,7 @@ espBtn.MouseButton1Click:Connect(function()
 end)
 
 -- 4. Fullbright & No Fog (Default: OFF)
-local fullbrightBtn = F.createButton(miscPage, F.formatToggleText("☀️ Fullbright & No Fog", S.fullbrightEnabled == true), 110)
+local fullbrightBtn = createUtilityRow(F.formatToggleText("☀️ Fullbright & No Fog", S.fullbrightEnabled == true), 6)
 UI.fullbrightBtn = fullbrightBtn
 
 local applyingFb = false
@@ -213,7 +363,7 @@ end)
 
 -- 6. Instant Interact (Default: ON - Zero Lag Event-Driven)
 local origPromptHold = setmetatable({}, { __mode = "k" })
-local instantBtn = F.createButton(miscPage, F.formatToggleText("⚡ Instant Interact", true), 178)
+local instantBtn = createUtilityRow(F.formatToggleText("⚡ Instant Interact", true), 1)
 UI.instantBtn = instantBtn
 
 local function applyInstantToPrompt(prompt)
@@ -300,7 +450,7 @@ setInstantState(true)
 
 -- 7. Far Click (Default: ON)
 local FAR_CLICK_LABEL = "🖱️ Far Click"
-local farClickBtn = F.createButton(miscPage, F.formatToggleText(FAR_CLICK_LABEL, true), 212)
+local farClickBtn = createUtilityRow(F.formatToggleText(FAR_CLICK_LABEL, true), 5)
 UI.farClickBtn = farClickBtn
 
 farClickBtn.MouseButton1Click:Connect(function()
@@ -317,7 +467,7 @@ if F.setFarClickState and not S.farClickEnabled then
 end
 
 -- 8. Infinite Zoom (Default: ON)
-local infZoomBtn = F.createButton(miscPage, F.formatToggleText("🔭 Infinite Zoom", true), 246)
+local infZoomBtn = createUtilityRow(F.formatToggleText("🔭 Infinite Zoom", true), 4)
 UI.infZoomBtn = infZoomBtn
 
 if not S.defaultMaxZoom or S.defaultMaxZoom <= 0 or S.defaultMaxZoom >= 99999 then
@@ -373,7 +523,7 @@ end)
 setInfZoomState(true)
 
 -- 9. Anti-Void (Default: ON)
-local antiVoidBtn = F.createButton(miscPage, F.formatToggleText("🛡️ Anti-Void", true), 280)
+local antiVoidBtn = createUtilityRow(F.formatToggleText("🛡️ Anti-Void", true), 2)
 UI.antiVoidBtn = antiVoidBtn
 
 local function setAntiVoidState(state)
@@ -402,7 +552,7 @@ end)
 setAntiVoidState(true)
 
 -- 10. Anti-AFK (Default: ON)
-local antiAfkBtn = F.createButton(miscPage, F.formatToggleText("💤 Anti-AFK", S.antiAFK ~= false), 314)
+local antiAfkBtn = createUtilityRow(F.formatToggleText("💤 Anti-AFK", S.antiAFK ~= false), 3)
 UI.antiAfkBtn = antiAfkBtn
 
 antiAfkBtn.MouseButton1Click:Connect(function()
@@ -418,9 +568,11 @@ antiAfkBtn.MouseButton1Click:Connect(function()
   end
 end)
 
+refreshUtilityGroupBtn()
+
 -- 11. Admin Guard (Default: Notify)
 local GUARD_MODES = { "Notify", "Auto-Hop", "OFF" }
-local adminGuardBtn = F.createButton(miscPage, "🚨 Admin Guard: " .. tostring(S.adminGuardMode), 348)
+local adminGuardBtn = F.createButton(miscPage, "🚨 Admin Guard: " .. tostring(S.adminGuardMode), 178)
 UI.adminGuardBtn = adminGuardBtn
 
 adminGuardBtn.MouseButton1Click:Connect(function()
@@ -439,8 +591,8 @@ adminGuardBtn.MouseButton1Click:Connect(function()
 end)
 
 -- 12. Respawn (In-Place Void-Safe) & Rejoin
-local respawnBtn = createHalfButton("🔄 Respawn", 0.05, 382, THEME.CARD)
-local rejoinBtn = createHalfButton("🔁 Rejoin", 0.52, 382, THEME.PRIMARY)
+local respawnBtn = createHalfButton("🔄 Respawn", 0.05, 212, THEME.CARD)
+local rejoinBtn = createHalfButton("🔁 Rejoin", 0.52, 212, THEME.PRIMARY)
 
 local pendingRespawnCF = nil
 local pendingRespawnCamCF = nil
@@ -704,8 +856,8 @@ rejoinBtn.MouseButton1Click:Connect(function()
 end)
 
 -- 13. Hop Normal & Low Server
-local hopNormalBtn = createHalfButton("🌐 Hop Normal", 0.05, 414, THEME.CARD)
-local hopLowBtn = createHalfButton("🔉 Low Server", 0.52, 414, THEME.SECONDARY)
+local hopNormalBtn = createHalfButton("🌐 Hop Normal", 0.05, 244, THEME.CARD)
+local hopLowBtn = createHalfButton("🔉 Low Server", 0.52, 244, THEME.SECONDARY)
 
 local hoppingBusy = false
 local function fallbackServerHop(preferLow)
@@ -760,7 +912,7 @@ hopLowBtn.MouseButton1Click:Connect(function()
 end)
 
 -- 14. Copy JobId
-local copyJobBtn = F.createButton(miscPage, "📋 Copy JobId (" .. tostring(S.serverId or "Server") .. ")", 446)
+local copyJobBtn = F.createButton(miscPage, "📋 Copy JobId (" .. tostring(S.serverId or "Server") .. ")", 276)
 
 copyJobBtn.MouseButton1Click:Connect(function()
   local jid = tostring(game.JobId or "")
@@ -802,7 +954,7 @@ end
 
 local hkTitle = Instance.new("TextLabel", miscPage)
 hkTitle.Size = UDim2.new(0.9, 0, 0, 16)
-hkTitle.Position = UDim2.new(0.05, 0, 0, 516)
+hkTitle.Position = UDim2.new(0.05, 0, 0, 346)
 hkTitle.BackgroundTransparency = 1
 hkTitle.Text = "HOTKEY (klik lalu tekan tombol baru)"
 hkTitle.TextColor3 = THEME.SUBTEXT
@@ -811,7 +963,7 @@ hkTitle.TextSize = 9
 hkTitle.TextXAlignment = Enum.TextXAlignment.Left
 
 for idx, row in ipairs(HOTKEY_ROWS) do
-  local btn = F.createButton(miscPage, "⌨️ " .. row.label, 536 + ((idx - 1) * 32), THEME.CARD)
+  local btn = F.createButton(miscPage, "⌨️ " .. row.label, 366 + ((idx - 1) * 32), THEME.CARD)
   hkButtons[row.action] = btn
   btn.MouseButton1Click:Connect(function()
     if S.bindingHotkey == row.action then
@@ -845,7 +997,7 @@ track(Svc.UIS.InputBegan:Connect(function(input, gpe)
 end))
 
 -- 16. Panic Unload [End] & Full Environment Teardown
-local panicBtn = F.createButton(miscPage, "⚠️ Panic Unload [End]", 480, THEME.DANGER)
+local panicBtn = F.createButton(miscPage, "⚠️ Panic Unload [End]", 310, THEME.DANGER)
 local unloadingNow = false
 local envRestored = false
 
@@ -913,13 +1065,13 @@ track({
 })
 
 -- Extra settings (saran 5, 8, 9, 10)
-local clearCacheBtn = F.createButton(miscPage, "🧹 Clear Module Cache", 632, THEME.DANGER)
+local clearCacheBtn = F.createButton(miscPage, "🧹 Clear Module Cache", 462, THEME.DANGER)
 clearCacheBtn.MouseButton1Click:Connect(function()
   if env.__dil_clear_cache then pcall(env.__dil_clear_cache) end
   if F.Notify then F.Notify("Cache", "Cache modul dihapus. Reload script untuk unduh ulang.", 3) end
 end)
 
-local afkIntervalBtn = F.createButton(miscPage, "⏱️ Anti-AFK Interval: " .. tostring(S.antiAfkInterval or 60) .. "s", 664)
+local afkIntervalBtn = F.createButton(miscPage, "⏱️ Anti-AFK Interval: " .. tostring(S.antiAfkInterval or 60) .. "s", 494)
 afkIntervalBtn.MouseButton1Click:Connect(function()
   local presets = { 30, 45, 60, 90, 120 }
   local cur = tonumber(S.antiAfkInterval) or 60
@@ -934,7 +1086,7 @@ afkIntervalBtn.MouseButton1Click:Connect(function()
   end
 end)
 
-local espDistBtn = F.createButton(miscPage, "👁️ ESP Jarak Max: " .. tostring(S.espMaxDistance or 2500) .. "m", 696)
+local espDistBtn = F.createButton(miscPage, "👁️ ESP Jarak Max: " .. tostring(S.espMaxDistance or 2500) .. "m", 526)
 espDistBtn.MouseButton1Click:Connect(function()
   local presets = { 250, 500, 1000, 2500, 5000 }
   local cur = tonumber(S.espMaxDistance) or 2500
@@ -949,7 +1101,7 @@ espDistBtn.MouseButton1Click:Connect(function()
   if F.updateESP then pcall(F.updateESP) end
 end)
 
-local espTeamBtn = F.createButton(miscPage, "👁️ ESP Tim: " .. tostring(S.espTeamFilter or "All"), 728)
+local espTeamBtn = F.createButton(miscPage, "👁️ ESP Tim: " .. tostring(S.espTeamFilter or "All"), 558)
 espTeamBtn.MouseButton1Click:Connect(function()
   local presets = { "All", "Enemies", "Friends" }
   local cur = tostring(S.espTeamFilter or "All")
@@ -964,7 +1116,7 @@ espTeamBtn.MouseButton1Click:Connect(function()
   if F.updateESP then pcall(F.updateESP) end
 end)
 
-local espColorBtn = F.createButton(miscPage, "👁️ ESP Warna: " .. tostring(S.espBoxColor or "Default"), 760)
+local espColorBtn = F.createButton(miscPage, "👁️ ESP Warna: " .. tostring(S.espBoxColor or "Default"), 590)
 espColorBtn.MouseButton1Click:Connect(function()
   local presets = { "Default", "Red", "Green", "Blue", "Yellow", "Purple" }
   local cur = tostring(S.espBoxColor or "Default")
@@ -979,7 +1131,7 @@ espColorBtn.MouseButton1Click:Connect(function()
   if F.updateESP then pcall(F.updateESP) end
 end)
 
-local fcSpeedBtn = F.createButton(miscPage, "🎥 Freecam Speed: " .. tostring(S.freecamSpeed or 48), 792)
+local fcSpeedBtn = F.createButton(miscPage, "🎥 Freecam Speed: " .. tostring(S.freecamSpeed or 48), 622)
 fcSpeedBtn.MouseButton1Click:Connect(function()
   local presets = { 24, 48, 96, 192 }
   local cur = tonumber(S.freecamSpeed) or 48
@@ -993,7 +1145,7 @@ fcSpeedBtn.MouseButton1Click:Connect(function()
   end
 end)
 
-local fcDistBtn = F.createButton(miscPage, "🎥 Freecam Jarak Max: " .. tostring(S.freecamMaxDistance or 500) .. "m", 824)
+local fcDistBtn = F.createButton(miscPage, "🎥 Freecam Jarak Max: " .. tostring(S.freecamMaxDistance or 500) .. "m", 654)
 fcDistBtn.MouseButton1Click:Connect(function()
   local presets = { 100, 250, 500, 1000, 0 }
   local cur = tonumber(S.freecamMaxDistance) or 500
