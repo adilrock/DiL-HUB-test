@@ -291,12 +291,7 @@ end
 
 local function computePlainMeasureText(entry)
     local disp = tostring(entry.displayName or "Player")
-    local user = tostring(entry.userName or "")
-    local head = disp
-    if user ~= "" and user:lower() ~= disp:lower() then
-        head = disp .. " (@" .. user .. ")"
-    end
-    return string.format("[%s] %s: %s", tostring(entry.timeStr or ""), head, tostring(entry.text or ""))
+    return string.format("%s: %s", disp, tostring(entry.text or ""))
 end
 
 local function computeRowHeightForEntry(entry, fontSize)
@@ -478,21 +473,13 @@ local function formatEntryRichText(entry, isFilteredMode)
         nameHex = "#93C5FD"
     end
 
-    local safeTime = escapeRichText(entry.timeStr or "")
     local safeDisp = escapeRichText(entry.displayName or "Player")
-    local safeUser = escapeRichText(entry.userName or "")
     local safeMsg = escapeRichText(entry.text or "")
 
-    local nameHeader = safeDisp
-    if safeUser ~= "" and safeUser:lower() ~= safeDisp:lower() then
-        nameHeader = string.format('%s <font color="#94A3B8">(@%s)</font>', safeDisp, safeUser)
-    end
-
     return string.format(
-        '<font color="#94A3B8">[%s]</font> <font color="%s">%s:</font> <font color="#FFFFFF">%s</font>',
-        safeTime,
+        '<font color="%s">%s:</font> <font color="#FFFFFF">%s</font>',
         nameHex,
-        nameHeader,
+        safeDisp,
         safeMsg
     )
 end
@@ -547,7 +534,7 @@ local function createChatLineButton(entry, isFilteredMode)
     btn.MouseButton1Click:Connect(function()
         showChatBackground()
         if type(setclipboard) == "function" then
-            local plainCopy = string.format("[%s] %s (@%s): %s", tostring(entry.timeStr or ""), tostring(entry.displayName or ""), tostring(entry.userName or ""), tostring(entry.text or ""))
+            local plainCopy = string.format("%s: %s", tostring(entry.displayName or ""), tostring(entry.text or ""))
             pcall(setclipboard, plainCopy)
             if F.Notify then
                 F.Notify("Chat Disalin", tostring(entry.displayName or "Player") .. ": " .. tostring(entry.text or ""):sub(1, 42), 1.8)
