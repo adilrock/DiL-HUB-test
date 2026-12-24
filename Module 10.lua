@@ -57,7 +57,15 @@ local FILTER_PALETTE = {
     "#FB7185",
     "#2DD4BF",
     "#A3E635",
-    "#F472B6"
+    "#F472B6",
+    "#FF8A5B",
+    "#5EEAD4",
+    "#FACC15",
+    "#A78BFA",
+    "#F87171",
+    "#34D399",
+    "#60A5FA",
+    "#E879F9"
 }
 
 local filterColorMap = {}
