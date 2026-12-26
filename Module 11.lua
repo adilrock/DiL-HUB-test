@@ -286,7 +286,7 @@ end
 F.makeDraggable(chatTopBar, chatWindow, showChatBackground)
 
 local function getChatFontSize()
-    return math.clamp(math.floor(currentChatW / 29), 9, 12)
+    return 14
 end
 
 local function computePlainMeasureText(entry)
@@ -300,7 +300,7 @@ local function computeRowHeightForEntry(entry, fontSize)
     local minH = fontSize + 6
     if TextSvc then
         local ok, bounds = pcall(function()
-            return TextSvc:GetTextSize(plain, fontSize, Enum.Font.GothamMedium, Vector2.new(availW, 4000))
+            return TextSvc:GetTextSize(plain, fontSize, Enum.Font.SourceSans, Vector2.new(availW, 4000))
         end)
         if ok and bounds and bounds.Y > 0 then
             return math.max(minH, math.ceil(bounds.Y) + 5)
@@ -477,7 +477,7 @@ local function formatEntryRichText(entry, isFilteredMode)
     local safeMsg = escapeRichText(entry.text or "")
 
     return string.format(
-        '<font color="%s">%s:</font> <font color="#FFFFFF">%s</font>',
+        '<font color="%s"><b>%s:</b></font> <font color="#FFFFFF">%s</font>',
         nameHex,
         safeDisp,
         safeMsg
@@ -500,7 +500,7 @@ local function createChatLineButton(entry, isFilteredMode)
     btn.ClipsDescendants = false
     btn.RichText = true
     btn.TextWrapped = true
-    btn.Font = Enum.Font.GothamMedium
+    btn.Font = Enum.Font.SourceSans
     btn.TextSize = fontSz
     btn.TextColor3 = THEME.TEXT
     btn.TextTransparency = 0
