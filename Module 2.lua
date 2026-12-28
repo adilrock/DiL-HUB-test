@@ -1,4 +1,4 @@
-﻿local env = (getgenv and getgenv()) or nil
+local env = (getgenv and getgenv()) or nil
 local Hub = env and env.__ui_bridge
 if not Hub then return end
 
@@ -343,7 +343,7 @@ local glassGrad = Instance.new("UIGradient", glassSheen)
 glassGrad.Rotation = 90
 glassGrad.Transparency = NumberSequence.new({
     NumberSequenceKeypoint.new(0, 0.05),
-    NumberSequenceKeypoint.new(0.75, 1)
+    NumberSequenceKeypoint.new(1, 1)
 })
 
 -- Top accent bar with gradient (header upgrade)
