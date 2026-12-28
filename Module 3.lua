@@ -306,30 +306,30 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
         end
         if usingProxyVisual then
             tb.PlaceholderText = ""
-            updateCaretPosition()
-            caret.Visible = true
-            task.spawn(function()
-                local elapsed = 0
-                local blinkOn = true
-                while Hub.Alive and myToken == focusToken and usingProxyVisual and tb.Parent ~= nil do
-                    task.wait(0.15)
-                    if myToken ~= focusToken or not usingProxyVisual then break end
-                    if not isGuiChainVisible(tb) then
-                        if proxyActiveTb == tb and proxyBox then
-                            pcall(function() proxyBox:ReleaseFocus() end)
-                        end
-                        leaveVisualFocus()
-                        break
-                    end
-                    elapsed = elapsed + 0.15
-                    if elapsed >= 0.48 then
-                        elapsed = 0
-                        blinkOn = not blinkOn
-                        if caret and caret.Parent then caret.Visible = blinkOn end
-                    end
-                end
-            end)
         end
+        updateCaretPosition()
+        caret.Visible = true
+        task.spawn(function()
+            local elapsed = 0
+            local blinkOn = true
+            while Hub.Alive and myToken == focusToken and hasActiveFocus and tb.Parent ~= nil do
+                task.wait(0.15)
+                if myToken ~= focusToken or not hasActiveFocus then break end
+                if not isGuiChainVisible(tb) then
+                    if proxyActiveTb == tb and proxyBox then
+                        pcall(function() proxyBox:ReleaseFocus() end)
+                    end
+                    leaveVisualFocus()
+                    break
+                end
+                elapsed = elapsed + 0.15
+                if elapsed >= 0.48 then
+                    elapsed = 0
+                    blinkOn = not blinkOn
+                    if caret and caret.Parent then caret.Visible = blinkOn end
+                end
+            end
+        end)
     end
 
     tb:GetPropertyChangedSignal("Text"):Connect(function()
@@ -339,12 +339,9 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
             pcall(function() proxyBox.CursorPosition = #proxyBox.Text + 1 end)
             proxySyncing = false
         end
-        if usingProxyVisual then
+        if hasActiveFocus then
             updateCaretPosition()
             if caret and caret.Parent then caret.Visible = true end
-        elseif not hasActiveFocus and caret and caret.Parent then
-            updateCaretPosition()
-            caret.Visible = true
         end
     end)
 
@@ -433,21 +430,6 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
             end
         end
     end
-
-    task.spawn(function()
-        local blinkOn = true
-        while Hub.Alive and caret and caret.Parent ~= nil do
-            if not hasActiveFocus and proxyActiveTb ~= tb and not usingProxyVisual and isGuiChainVisible(tb) then
-                updateCaretPosition()
-                caret.Visible = blinkOn
-                task.wait(0.52)
-                blinkOn = not blinkOn
-            else
-                blinkOn = true
-                task.wait(0.1)
-            end
-        end
-    end)
 
     clickBtn.MouseButton1Click:Connect(activateBox)
 
