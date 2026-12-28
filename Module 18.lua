@@ -29,7 +29,7 @@ local function createHalfButton(label, xScale, yPos, bgColor)
   b.Text = label
   b.TextColor3 = THEME.TEXT or Color3.new(1, 1, 1)
   b.Font = Enum.Font.GothamBold
-  b.TextSize = 10
+  b.TextSize = 11
   b.AutoButtonColor = true
   Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
   local st = Instance.new("UIStroke", b)

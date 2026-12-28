@@ -52,12 +52,12 @@ F.createButton = function(parent, text, y, customColor)
 
     local titleLbl = Instance.new("TextLabel", b)
     titleLbl.Size = UDim2.new(1, -16, 1, 0); titleLbl.Position = UDim2.new(0, 10, 0, 0)
-    titleLbl.BackgroundTransparency = 1; titleLbl.Font = Enum.Font.GothamBold; titleLbl.TextSize = 10
+    titleLbl.BackgroundTransparency = 1; titleLbl.Font = Enum.Font.GothamBold; titleLbl.TextSize = 11
     titleLbl.TextColor3 = THEME.TEXT; titleLbl.RichText = true
 
     local badge = Instance.new("TextLabel", b)
     badge.Size = UDim2.new(0, 44, 0, 20); badge.Position = UDim2.new(1, -50, 0.5, -10)
-    badge.Font = Enum.Font.GothamBold; badge.TextSize = 9; badge.TextColor3 = Color3.new(1, 1, 1); badge.Visible = false
+    badge.Font = Enum.Font.GothamBold; badge.TextSize = 10; badge.TextColor3 = Color3.new(1, 1, 1); badge.Visible = false
     Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 6)
 
     local function updateButtonAppearance(rawText)
@@ -76,7 +76,7 @@ F.createButton = function(parent, text, y, customColor)
             elseif gVal == "Notify" then
                 badge.BackgroundColor3 = THEME.WARNING; btnStroke.Color = THEME.WARNING; btnStroke.Thickness = 1.3; btnStroke.Transparency = 0.2
             else
-                badge.BackgroundColor3 = THEME.DANGER; btnStroke.Color = THEME.DARK_LIGHT; btnStroke.Thickness = 1.2; btnStroke.Transparency = 0
+                badge.BackgroundColor3 = Color3.fromRGB(96, 106, 124); btnStroke.Color = THEME.DARK_LIGHT; btnStroke.Thickness = 1.2; btnStroke.Transparency = 0
             end
             return
         end
@@ -93,7 +93,7 @@ F.createButton = function(parent, text, y, customColor)
             if stateStr == "ON" then
                 badge.BackgroundColor3 = THEME.SECONDARY; btnStroke.Color = THEME.SECONDARY; btnStroke.Thickness = 1.4; btnStroke.Transparency = 0.1
             else
-                badge.BackgroundColor3 = THEME.DANGER; btnStroke.Color = THEME.DARK_LIGHT; btnStroke.Thickness = 1.2; btnStroke.Transparency = 0
+                badge.BackgroundColor3 = Color3.fromRGB(96, 106, 124); btnStroke.Color = THEME.DARK_LIGHT; btnStroke.Thickness = 1.2; btnStroke.Transparency = 0
             end
         elseif clean:find("^Speed Mode:") then
             local modeVal = clean:match("^Speed Mode:%s*(.+)$") or "CFrame Bypass"
@@ -478,7 +478,7 @@ F.createCleanTextBox = function(parent, size, pos, placeholder, textSize, clearO
     tb.Size = size; tb.Position = pos; tb.Text = ""
     tb.PlaceholderText = placeholder; tb.PlaceholderColor3 = THEME.PLACEHOLDER
     tb.TextColor3 = THEME.TEXT; tb.BackgroundColor3 = THEME.CARD
-    tb.Font = Enum.Font.GothamMedium; tb.TextSize = textSize or 10; tb.ClearTextOnFocus = false
+    tb.Font = Enum.Font.GothamMedium; tb.TextSize = math.max(textSize or 10, 11); tb.ClearTextOnFocus = false
     Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 8)
     local stroke = Instance.new("UIStroke", tb)
     stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; stroke.Color = THEME.DARK_LIGHT; stroke.Thickness = 1
@@ -497,7 +497,7 @@ F.createSlider = function(parent, labelText, yLabel, ySlider, minVal, maxVal, de
     local lbl = Instance.new("TextLabel", parent)
     lbl.Size = UDim2.new(0.9, 0, 0, 14); lbl.Position = UDim2.new(0.05, 0, 0, yLabel)
     lbl.Text = labelText .. ": " .. defaultVal; lbl.BackgroundTransparency = 1; lbl.TextColor3 = THEME.SUBTEXT
-    lbl.Font = Enum.Font.GothamBold; lbl.TextSize = 9
+    lbl.Font = Enum.Font.GothamBold; lbl.TextSize = 10
 
     local sliderBg = Instance.new("Frame", parent)
     sliderBg.Size = UDim2.new(0.84, 0, 0, 8); sliderBg.Position = UDim2.new(0.08, 0, 0, ySlider)

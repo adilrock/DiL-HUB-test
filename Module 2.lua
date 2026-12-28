@@ -9,7 +9,7 @@ local randomString = F.randomString
 Hub.THEME = {
     BG = Color3.fromRGB(22, 25, 32),
     CARD = Color3.fromRGB(34, 39, 50),
-    CARD_ROW = Color3.fromRGB(43, 49, 62),
+    CARD_ROW = Color3.fromRGB(50, 57, 72),
     PRIMARY = Color3.fromRGB(0, 125, 255),
     CYAN_TEXT = Color3.fromRGB(56, 189, 248),
     SECONDARY = Color3.fromRGB(16, 195, 105),
@@ -17,10 +17,10 @@ Hub.THEME = {
     DANGER = Color3.fromRGB(220, 50, 60),
     PURPLE = Color3.fromRGB(148, 88, 245),
     TEXT = Color3.fromRGB(245, 247, 250),
-    SUBTEXT = Color3.fromRGB(180, 190, 205),
-    PLACEHOLDER = Color3.fromRGB(135, 145, 160),
-    LIGHT = Color3.fromRGB(30, 35, 45),
-    DARK_LIGHT = Color3.fromRGB(52, 60, 76)
+    SUBTEXT = Color3.fromRGB(204, 213, 225),
+    PLACEHOLDER = Color3.fromRGB(160, 172, 190),
+    LIGHT = Color3.fromRGB(28, 33, 44),
+    DARK_LIGHT = Color3.fromRGB(64, 74, 92)
 }
 local THEME = Hub.THEME
 
@@ -95,7 +95,7 @@ local function restackNotifications()
     local count = #activeNotifs
     for idx, item in ipairs(activeNotifs) do
         if not item.closing and item.frame and item.frame.Parent then
-            local slotOffset = (count - idx) * 60
+            local slotOffset = (count - idx) * 66
             local targetPos = UDim2.new(1, -220, 0.82, -slotOffset)
             if item.tween then
                 pcall(function() item.tween:Cancel() end)
@@ -122,7 +122,7 @@ F.Notify = function(title, text, duration)
     task.spawn(function()
         local notifFrame = Instance.new("Frame", gui)
         notifFrame.Name = randomString(8)
-        notifFrame.Size = UDim2.new(0, 205, 0, 54)
+        notifFrame.Size = UDim2.new(0, 215, 0, 60)
         notifFrame.Position = UDim2.new(1, 16, 0.82, 0)
         notifFrame.BackgroundColor3 = THEME.BG
         notifFrame.BorderSizePixel = 0
@@ -135,13 +135,13 @@ F.Notify = function(title, text, duration)
         local tLabel = Instance.new("TextLabel", notifFrame)
         tLabel.Size = UDim2.new(1, -12, 0.4, 0); tLabel.Position = UDim2.new(0, 6, 0, 3)
         tLabel.Text = tostring(title or ""); tLabel.TextColor3 = THEME.CYAN_TEXT
-        tLabel.Font = Enum.Font.GothamBold; tLabel.TextSize = 11; tLabel.BackgroundTransparency = 1
+        tLabel.Font = Enum.Font.GothamBold; tLabel.TextSize = 12; tLabel.BackgroundTransparency = 1
         tLabel.TextTruncate = Enum.TextTruncate.AtEnd; tLabel.ZIndex = 51
 
         local dLabel = Instance.new("TextLabel", notifFrame)
         dLabel.Size = UDim2.new(1, -12, 0.55, 0); dLabel.Position = UDim2.new(0, 6, 0.42, 0)
         dLabel.Text = tostring(text or ""); dLabel.TextColor3 = THEME.TEXT; dLabel.TextWrapped = true
-        dLabel.Font = Enum.Font.Gotham; dLabel.TextSize = 9; dLabel.BackgroundTransparency = 1
+        dLabel.Font = Enum.Font.Gotham; dLabel.TextSize = 10; dLabel.BackgroundTransparency = 1
         dLabel.ZIndex = 51
 
         if #activeNotifs >= 4 then
@@ -882,10 +882,32 @@ tabIndicatorGrad.Color = ColorSequence.new({
 local tabIndicatorTween = nil
 
 local pages = Instance.new("Frame", main)
-pages.Size = UDim2.new(1, 0, 1, -96)
+pages.Size = UDim2.new(1, 0, 1, -118)
 pages.Position = UDim2.new(0, 0, 0, 94)
 pages.BackgroundTransparency = 1
 UI.pages = pages
+
+local TAB_HINTS = {
+    PLAYER = "Tekan tombol untuk ON/OFF. Geser slider untuk atur nilai.",
+    TELEPORT = "Cari nama pemain di kolom cari, lalu tekan tombol aksi.",
+    SUMMIT = "Simpan posisi dengan CP, lalu muat lagi kapan saja.",
+    MISC = "Menu Utility berisi alat tambahan. Tekan tombol untuk ON/OFF."
+}
+
+local tabHint = Instance.new("TextLabel", main)
+tabHint.Name = "TabHint"
+tabHint.Size = UDim2.new(1, -34, 0, 18)
+tabHint.Position = UDim2.new(0, 10, 1, -22)
+tabHint.BackgroundTransparency = 1
+tabHint.Font = Enum.Font.GothamMedium
+tabHint.TextSize = 10
+tabHint.TextColor3 = THEME.SUBTEXT
+tabHint.TextXAlignment = Enum.TextXAlignment.Left
+tabHint.TextYAlignment = Enum.TextYAlignment.Center
+tabHint.TextTruncate = Enum.TextTruncate.AtEnd
+tabHint.Text = ""
+tabHint.ZIndex = 5
+UI.tabHint = tabHint
 
 local tabEntries = {}
 local activeTabEntry = nil
@@ -923,7 +945,7 @@ local function refreshTabLayout()
     local total = #tabEntries
     if total == 0 then return end
     local wScale = 1 / total
-    local fontSz = (total > 3) and 9 or 10
+    local fontSz = 10
     for idx, item in ipairs(tabEntries) do
         item.btn.Size = UDim2.new(wScale, 0, 1, 0)
         item.btn.Position = UDim2.new((idx - 1) * wScale, 0, 0, 0)
@@ -932,6 +954,11 @@ local function refreshTabLayout()
     if activeTabEntry then
         moveTabIndicator(activeTabEntry, true)
     end
+end
+
+local function updateTabHint(name)
+    if not tabHint then return end
+    tabHint.Text = TAB_HINTS[name] or ""
 end
 
 F.switchTab = function(targetKey, instant)
@@ -945,6 +972,7 @@ F.switchTab = function(targetKey, instant)
     if matched then
         activeTabEntry = matched
         moveTabIndicator(matched, instant == true)
+        updateTabHint(matched.name)
     end
 end
 
