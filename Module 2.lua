@@ -1,4 +1,4 @@
-local env = (getgenv and getgenv()) or nil
+﻿local env = (getgenv and getgenv()) or nil
 local Hub = env and env.__ui_bridge
 if not Hub then return end
 
@@ -311,11 +311,40 @@ main.Name = randomString(10)
 main.Size = UDim2.new(0, currentMainW, 0, currentMainH)
 main.AnchorPoint = Vector2.new(0, 0)
 main.BackgroundColor3 = THEME.BG
+main.BackgroundTransparency = 0.04
 main.BorderSizePixel = 0
 Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
 
 local mainStroke = Instance.new("UIStroke", main)
+mainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 mainStroke.Color = THEME.DARK_LIGHT; mainStroke.Thickness = 1.5
+local mainStrokeGrad = Instance.new("UIGradient", mainStroke)
+mainStrokeGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, THEME.PRIMARY),
+    ColorSequenceKeypoint.new(0.5, THEME.CYAN_TEXT),
+    ColorSequenceKeypoint.new(1, THEME.PURPLE)
+})
+mainStrokeGrad.Rotation = 35
+UI.mainStroke = mainStroke
+UI.mainStrokeGrad = mainStrokeGrad
+
+-- Subtle glass sheen across the top of the panel
+local glassSheen = Instance.new("Frame", main)
+glassSheen.Name = randomString(8)
+glassSheen.Size = UDim2.new(1, -2, 0, 96)
+glassSheen.Position = UDim2.new(0, 1, 0, 1)
+glassSheen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+glassSheen.BackgroundTransparency = 0.93
+glassSheen.BorderSizePixel = 0
+glassSheen.ZIndex = 1
+glassSheen.Active = false
+Instance.new("UICorner", glassSheen).CornerRadius = UDim.new(0, 11)
+local glassGrad = Instance.new("UIGradient", glassSheen)
+glassGrad.Rotation = 90
+glassGrad.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.05),
+    NumberSequenceKeypoint.new(0.75, 1)
+})
 
 -- Top accent bar with gradient (header upgrade)
 local topAccent = Instance.new("Frame", main)
@@ -617,39 +646,67 @@ badgeStroke.Color = Color3.fromRGB(72, 202, 255)
 badgeStroke.Thickness = 1.15
 badgeStroke.Transparency = 0.28
 
-local midSep = Instance.new("Frame", headerBadge)
-midSep.AnchorPoint = Vector2.new(0.5, 0.5)
-midSep.Size = UDim2.new(0, 1, 0, 12)
-midSep.Position = UDim2.new(0.5, 0, 0.5, 0)
-midSep.BackgroundColor3 = Color3.fromRGB(72, 202, 255)
-midSep.BackgroundTransparency = 0.55
-midSep.BorderSizePixel = 0
-midSep.ZIndex = 5
+local function makeBadgeSep(xScale)
+    local sep = Instance.new("Frame", headerBadge)
+    sep.AnchorPoint = Vector2.new(0.5, 0.5)
+    sep.Size = UDim2.new(0, 1, 0, 12)
+    sep.Position = UDim2.new(xScale, 0, 0.5, 0)
+    sep.BackgroundColor3 = Color3.fromRGB(72, 202, 255)
+    sep.BackgroundTransparency = 0.55
+    sep.BorderSizePixel = 0
+    sep.ZIndex = 5
+    return sep
+end
+makeBadgeSep(0.40)
+makeBadgeSep(0.66)
 
-local serverLabel = Instance.new("TextLabel", headerBadge)
-serverLabel.Size = UDim2.new(0.5, -16, 1, 0)
-serverLabel.Position = UDim2.new(0, 10, 0, 0)
-serverLabel.BackgroundTransparency = 1
-serverLabel.RichText = true
-serverLabel.Font = Enum.Font.GothamBold
-serverLabel.TextSize = 11
-serverLabel.TextColor3 = Color3.fromRGB(245, 250, 255)
-serverLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-serverLabel.TextStrokeTransparency = 0.18
-serverLabel.TextXAlignment = Enum.TextXAlignment.Left
-serverLabel.TextYAlignment = Enum.TextYAlignment.Center
-serverLabel.TextWrapped = false
-serverLabel.ZIndex = 5
-UI.serverLabel = serverLabel
+local function escapeRichText(raw)
+    return tostring(raw or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+end
+
+local gameLabel = Instance.new("TextLabel", headerBadge)
+gameLabel.Name = "GameName"
+gameLabel.Size = UDim2.new(0.40, -14, 1, 0)
+gameLabel.Position = UDim2.new(0, 8, 0, 0)
+gameLabel.BackgroundTransparency = 1
+gameLabel.RichText = true
+gameLabel.Font = Enum.Font.GothamBold
+gameLabel.TextSize = 10
+gameLabel.TextColor3 = Color3.fromRGB(245, 250, 255)
+gameLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+gameLabel.TextStrokeTransparency = 0.18
+gameLabel.TextXAlignment = Enum.TextXAlignment.Left
+gameLabel.TextYAlignment = Enum.TextYAlignment.Center
+gameLabel.TextWrapped = false
+gameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+gameLabel.ZIndex = 5
+UI.gameLabel = gameLabel
+
+local pingLabel = Instance.new("TextLabel", headerBadge)
+pingLabel.Name = "Ping"
+pingLabel.Size = UDim2.new(0.26, -8, 1, 0)
+pingLabel.Position = UDim2.new(0.40, 4, 0, 0)
+pingLabel.BackgroundTransparency = 1
+pingLabel.RichText = true
+pingLabel.Font = Enum.Font.GothamBold
+pingLabel.TextSize = 10
+pingLabel.TextColor3 = Color3.fromRGB(245, 250, 255)
+pingLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+pingLabel.TextStrokeTransparency = 0.18
+pingLabel.TextXAlignment = Enum.TextXAlignment.Center
+pingLabel.TextYAlignment = Enum.TextYAlignment.Center
+pingLabel.TextWrapped = false
+pingLabel.ZIndex = 5
+UI.pingLabel = pingLabel
 
 local playersLabel = Instance.new("TextLabel", headerBadge)
 playersLabel.AnchorPoint = Vector2.new(1, 0)
-playersLabel.Size = UDim2.new(0.5, -16, 1, 0)
-playersLabel.Position = UDim2.new(1, -10, 0, 0)
+playersLabel.Size = UDim2.new(0.34, -16, 1, 0)
+playersLabel.Position = UDim2.new(1, -8, 0, 0)
 playersLabel.BackgroundTransparency = 1
 playersLabel.RichText = true
 playersLabel.Font = Enum.Font.GothamBold
-playersLabel.TextSize = 11
+playersLabel.TextSize = 10
 playersLabel.TextColor3 = Color3.fromRGB(245, 250, 255)
 playersLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 playersLabel.TextStrokeTransparency = 0.18
@@ -657,6 +714,28 @@ playersLabel.TextXAlignment = Enum.TextXAlignment.Right
 playersLabel.TextYAlignment = Enum.TextYAlignment.Center
 playersLabel.TextWrapped = false
 playersLabel.ZIndex = 5
+UI.playersLabel = playersLabel
+
+local StatsSvc = nil
+pcall(function() StatsSvc = game:GetService("Stats") end)
+
+local badgeScale = Instance.new("UIScale", headerBadge)
+badgeScale.Scale = 1
+local badgePulseTween = nil
+local function pulseBadge()
+    if not badgeScale or not badgeScale.Parent then return end
+    if badgePulseTween then pcall(function() badgePulseTween:Cancel() end) end
+    badgeScale.Scale = 1.035
+    local okTw, tw = pcall(function()
+        return Svc.TweenService:Create(badgeScale, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 })
+    end)
+    if okTw and tw then
+        badgePulseTween = tw
+        tw:Play()
+    else
+        badgeScale.Scale = 1
+    end
+end
 
 -- Live FPS chip in header
 local fpsChip = Instance.new("Frame", main)
@@ -683,24 +762,74 @@ fpsLabel.ZIndex = 6
 UI.fpsChip = fpsChip
 UI.fpsLabel = fpsLabel
 
+local function setGameNameLabel(rawName)
+    if not gameLabel or not gameLabel.Parent then return end
+    local nm = tostring(rawName or "Roblox")
+    if #nm > 28 then nm = nm:sub(1, 27) .. "…" end
+    gameLabel.Text = '<font color="#FFFFFF">🎮 ' .. escapeRichText(nm) .. '</font>'
+end
+
+gameLabel.TextTransparency = 1
+setGameNameLabel((game and game.Name) or "Roblox")
+local okFade, fadeTw = pcall(function()
+    return Svc.TweenService:Create(gameLabel, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextTransparency = 0 })
+end)
+if okFade and fadeTw then fadeTw:Play() else gameLabel.TextTransparency = 0 end
+
+task.spawn(function()
+    local okInfo, info = pcall(function()
+        return Svc.MarketplaceService:GetProductInfo(game.PlaceId)
+    end)
+    if Hub.Alive == false then return end
+    if okInfo and info and type(info.Name) == "string" and info.Name ~= "" then
+        setGameNameLabel(info.Name)
+    end
+end)
+
+F.updatePing = function(ms)
+    if not pingLabel or not pingLabel.Parent then return end
+    local v = math.floor(tonumber(ms) or -1)
+    local colHex = (v >= 0 and v <= 80) and "#4DFF88" or ((v > 80 and v <= 180) and "#FFD84D" or "#FF6B6B")
+    local shown = (v >= 0) and (tostring(v) .. "ms") or "--"
+    pingLabel.Text = string.format('<font color="#7DD3FC">PING</font> <font color="%s">%s</font>', colHex, shown)
+end
+
+task.spawn(function()
+    local lastShown = nil
+    while Hub.Alive ~= false and pingLabel and pingLabel.Parent do
+        local okPing, pingVal = pcall(function()
+            if StatsSvc then
+                local item = StatsSvc.Network.ServerStatsItem["Data Ping"]
+                if item then return item:GetValue() end
+            end
+            return -1
+        end)
+        local newVal = (okPing and tonumber(pingVal)) or -1
+        if newVal ~= lastShown then
+            lastShown = newVal
+            F.updatePing(newVal)
+        end
+        task.wait(1)
+    end
+end)
+
 F.updateServerHeaderInfo = function()
-    if not serverLabel or not serverLabel.Parent then return end
+    if not playersLabel or not playersLabel.Parent then return end
     local curP = #Svc.Players:GetPlayers()
     local maxP = tonumber(Svc.Players.MaxPlayers) or 0
     local countHex = (maxP > 0 and (curP / maxP) >= 0.85) and "#FFD84D" or "#4DFF88"
-    local sid = tostring(S.serverId or "Unknown")
-    local fontSz = (headerBadge.AbsoluteSize.X > 0 and headerBadge.AbsoluteSize.X < 272) and 10 or 11
-    serverLabel.TextSize = fontSz
+    local fontSz = (headerBadge.AbsoluteSize.X > 0 and headerBadge.AbsoluteSize.X < 280) and 10 or 11
+    gameLabel.TextSize = fontSz
+    pingLabel.TextSize = fontSz
     playersLabel.TextSize = fontSz
-    serverLabel.Text = string.format('<font color="#7DD3FC">ID:</font> <font color="#FFFFFF">%s</font>', sid)
-    playersLabel.Text = string.format('<font color="#7DD3FC">PLAYERS:</font> <font color="%s">%d/%d</font>', countHex, curP, maxP)
+    playersLabel.Text = string.format('<font color="#7DD3FC">PLAYERS</font> <font color="%s">%d/%d</font>', countHex, curP, maxP)
 end
 F.updateServerHeaderInfo()
 task.defer(F.updateServerHeaderInfo)
 
 F.TrackConn(headerBadge:GetPropertyChangedSignal("AbsoluteSize"):Connect(F.updateServerHeaderInfo))
-F.TrackConn(Svc.Players.PlayerAdded:Connect(function() task.defer(F.updateServerHeaderInfo) end))
-F.TrackConn(Svc.Players.PlayerRemoving:Connect(function() task.defer(F.updateServerHeaderInfo) end))
+F.TrackConn(Svc.Players.PlayerAdded:Connect(function() task.defer(function() F.updateServerHeaderInfo(); pulseBadge() end) end))
+F.TrackConn(Svc.Players.PlayerRemoving:Connect(function() task.defer(function() F.updateServerHeaderInfo(); pulseBadge() end) end))
 
 local fpsFrames, fpsElapsed, fpsLastShown = 0, 0, -1
 F.updateFpsChip = function(fps)
@@ -722,6 +851,25 @@ task.spawn(function()
         if fpsElapsed >= 0.5 then
             F.updateFpsChip(fpsFrames / fpsElapsed)
             fpsFrames, fpsElapsed = 0, 0
+        end
+    end
+end)
+
+-- Slow pulsing border glow and soft accent shimmer
+local glowPhase = 0
+task.spawn(function()
+    while Hub.Alive ~= false and main and main.Parent do
+        local dt = task.wait(0.05) or 0.05
+        if main.Visible then
+            glowPhase = glowPhase + dt
+            local pulse = (math.sin(glowPhase * 2.2) + 1) * 0.5
+            if mainStroke and mainStroke.Parent then
+                mainStroke.Transparency = 0.16 + (pulse * 0.36)
+                mainStroke.Thickness = 1.3 + (pulse * 0.6)
+            end
+            if accentGrad and accentGrad.Parent then
+                accentGrad.Offset = Vector2.new(math.sin(glowPhase * 0.9) * 0.25, 0)
+            end
         end
     end
 end)

@@ -1,4 +1,4 @@
-local env = (getgenv and getgenv()) or nil
+﻿local env = (getgenv and getgenv()) or nil
 local Hub = env and env.__ui_bridge
 if not Hub then return end
 
@@ -60,8 +60,68 @@ F.createButton = function(parent, text, y, customColor)
     badge.Font = Enum.Font.GothamBold; badge.TextSize = 10; badge.TextColor3 = Color3.new(1, 1, 1); badge.Visible = false
     Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 6)
 
+    -- Animated slide switch for ON/OFF states
+    local switchBg = Instance.new("Frame", b)
+    switchBg.Name = randomString(7)
+    switchBg.Size = UDim2.new(0, 38, 0, 20)
+    switchBg.Position = UDim2.new(1, -48, 0.5, -10)
+    switchBg.BackgroundColor3 = Color3.fromRGB(96, 106, 124)
+    switchBg.BorderSizePixel = 0
+    switchBg.Visible = false
+    switchBg.ZIndex = 2
+    Instance.new("UICorner", switchBg).CornerRadius = UDim.new(1, 0)
+    local switchStroke = Instance.new("UIStroke", switchBg)
+    switchStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    switchStroke.Color = THEME.DARK_LIGHT; switchStroke.Thickness = 1; switchStroke.Transparency = 0.2
+
+    local switchKnob = Instance.new("Frame", switchBg)
+    switchKnob.Name = randomString(6)
+    switchKnob.Size = UDim2.new(0, 14, 0, 14)
+    switchKnob.Position = UDim2.new(0, 3, 0.5, -7)
+    switchKnob.BackgroundColor3 = Color3.fromRGB(238, 242, 250)
+    switchKnob.BorderSizePixel = 0
+    switchKnob.ZIndex = 3
+    Instance.new("UICorner", switchKnob).CornerRadius = UDim.new(1, 0)
+    local knobStroke = Instance.new("UIStroke", switchKnob)
+    knobStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    knobStroke.Color = Color3.fromRGB(0, 0, 0); knobStroke.Thickness = 1; knobStroke.Transparency = 0.7
+
+    local switchTween = nil
+    local switchKnobTween = nil
+    local function setSwitch(isOn)
+        switchBg.Visible = true
+        badge.Visible = false
+        local targetBg = isOn and THEME.SECONDARY or Color3.fromRGB(96, 106, 124)
+        local targetStroke = isOn and THEME.SECONDARY or THEME.DARK_LIGHT
+        local targetKnobPos = UDim2.new(0, isOn and 21 or 3, 0.5, -7)
+        if switchTween then pcall(function() switchTween:Cancel() end) end
+        if switchKnobTween then pcall(function() switchKnobTween:Cancel() end) end
+        switchStroke.Color = targetStroke
+        local ok1, t1 = pcall(function()
+            return Svc.TweenService:Create(switchBg, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundColor3 = targetBg })
+        end)
+        if ok1 and t1 then
+            switchTween = t1
+            t1:Play()
+        else
+            switchBg.BackgroundColor3 = targetBg
+        end
+        local ok2, t2 = pcall(function()
+            return Svc.TweenService:Create(switchKnob, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = targetKnobPos })
+        end)
+        if ok2 and t2 then
+            switchKnobTween = t2
+            t2:Play()
+        else
+            switchKnob.Position = targetKnobPos
+        end
+    end
+
     local function updateButtonAppearance(rawText)
         local clean = tostring(rawText):gsub("<[^>]+>", "")
+
+        switchBg.Visible = false
+        badge.Visible = false
 
         if clean:find("Admin Guard:") then
             local gLabel, gVal = clean:match("^(.-):%s*(.+)$")
@@ -87,13 +147,14 @@ F.createButton = function(parent, text, y, customColor)
         if featureName and stateStr then
             b.BackgroundColor3 = THEME.CARD
             titleLbl.TextXAlignment = Enum.TextXAlignment.Left
-            titleLbl.Size = UDim2.new(1, -64, 1, 0); titleLbl.Position = UDim2.new(0, 12, 0, 0)
+            titleLbl.Size = UDim2.new(1, -62, 1, 0); titleLbl.Position = UDim2.new(0, 12, 0, 0)
             titleLbl.Text = featureName
-            badge.Visible = true; badge.Size = UDim2.new(0, 44, 0, 20); badge.Position = UDim2.new(1, -50, 0.5, -10); badge.Text = stateStr
-            if stateStr == "ON" then
-                badge.BackgroundColor3 = THEME.SECONDARY; btnStroke.Color = THEME.SECONDARY; btnStroke.Thickness = 1.4; btnStroke.Transparency = 0.1
+            local isOn = (stateStr == "ON")
+            setSwitch(isOn)
+            if isOn then
+                btnStroke.Color = THEME.SECONDARY; btnStroke.Thickness = 1.4; btnStroke.Transparency = 0.1
             else
-                badge.BackgroundColor3 = Color3.fromRGB(96, 106, 124); btnStroke.Color = THEME.DARK_LIGHT; btnStroke.Thickness = 1.2; btnStroke.Transparency = 0
+                btnStroke.Color = THEME.DARK_LIGHT; btnStroke.Thickness = 1.2; btnStroke.Transparency = 0
             end
         elseif clean:find("^Speed Mode:") then
             local modeVal = clean:match("^Speed Mode:%s*(.+)$") or "CFrame Bypass"
