@@ -251,6 +251,7 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
 
     local focusToken = 0
     local usingProxyVisual = false
+    local hasActiveFocus = false
 
     local function updateCaretPosition()
         if not caret or not caret.Parent then return end
@@ -284,6 +285,7 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
     local function leaveVisualFocus()
         focusToken = focusToken + 1
         usingProxyVisual = false
+        hasActiveFocus = false
         if caret and caret.Parent then caret.Visible = false end
         if tb and tb.Parent then tb.PlaceholderText = origPlaceholder end
         if boxStroke and boxStroke.Parent then
@@ -297,6 +299,7 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
         focusToken = focusToken + 1
         local myToken = focusToken
         usingProxyVisual = (showCustomCaret == true)
+        hasActiveFocus = true
         if boxStroke and boxStroke.Parent then
             boxStroke.Color = THEME.PRIMARY
             boxStroke.Thickness = 1.6
@@ -339,6 +342,9 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
         if usingProxyVisual then
             updateCaretPosition()
             if caret and caret.Parent then caret.Visible = true end
+        elseif not hasActiveFocus and caret and caret.Parent then
+            updateCaretPosition()
+            caret.Visible = true
         end
     end)
 
@@ -427,6 +433,21 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
             end
         end
     end
+
+    task.spawn(function()
+        local blinkOn = true
+        while Hub.Alive and caret and caret.Parent ~= nil do
+            if not hasActiveFocus and proxyActiveTb ~= tb and not usingProxyVisual and isGuiChainVisible(tb) then
+                updateCaretPosition()
+                caret.Visible = blinkOn
+                task.wait(0.52)
+                blinkOn = not blinkOn
+            else
+                blinkOn = true
+                task.wait(0.1)
+            end
+        end
+    end)
 
     clickBtn.MouseButton1Click:Connect(activateBox)
 
