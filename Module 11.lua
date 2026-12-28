@@ -411,7 +411,7 @@ local function updateEmptyHintState(activeUids)
             local info = F.getKnownPlayerInfo and F.getKnownPlayerInfo(uid) or nil
             table.insert(names, (info and info.display) or tostring(uid))
         end
-        emptyHintLbl.Text = "Menunggu chat dari: " .. table.concat(names, ", ") .. "..."
+        emptyHintLbl.Text = "Waiting for chat from: " .. table.concat(names, ", ") .. "..."
         emptyHintLbl.Visible = true
     else
         emptyHintLbl.Visible = false
@@ -426,7 +426,7 @@ local function updateChatHeaderStatus()
         if S.chatMinimized then
             chatStatusLbl.Text = '💬 <font color="#38BDF8">Chat</font>'
         else
-            chatStatusLbl.Text = '💬 <font color="#38BDF8">Chat:</font> <font color="#F5F7FA">Semua Pemain</font>'
+            chatStatusLbl.Text = '💬 <font color="#38BDF8">Chat:</font> <font color="#F5F7FA">All Players</font>'
         end
         chatStroke.Color = THEME.PRIMARY
         clearFilterBtn.BackgroundColor3 = THEME.CARD_ROW or THEME.CARD
@@ -537,7 +537,7 @@ local function createChatLineButton(entry, isFilteredMode)
             local plainCopy = string.format("%s: %s", tostring(entry.displayName or ""), tostring(entry.text or ""))
             pcall(setclipboard, plainCopy)
             if F.Notify then
-                F.Notify("Chat Disalin", tostring(entry.displayName or "Player") .. ": " .. tostring(entry.text or ""):sub(1, 42), 1.8)
+                F.Notify("Chat Copied", tostring(entry.displayName or "Player") .. ": " .. tostring(entry.text or ""):sub(1, 42), 1.8)
             end
         end
     end)
@@ -611,7 +611,7 @@ clearFilterBtn.MouseButton1Click:Connect(function()
     local activeUids = (F.getNormalizedFilterUids and F.getNormalizedFilterUids()) or {}
     if #activeUids == 0 then
         if F.Notify then
-            F.Notify("Chat Filter", "Filter sudah menampilkan Semua Pemain.", 1.6)
+            F.Notify("Chat Filter", "Filter already shows All Players.", 1.6)
         end
         return
     end
@@ -626,7 +626,7 @@ clearFilterBtn.MouseButton1Click:Connect(function()
         pcall(F.refreshP)
     end
     if F.Notify then
-        F.Notify("Chat Filter Reset", "Menampilkan kembali chat Semua Pemain.", 1.8)
+        F.Notify("Chat Filter Reset", "Showing All Players chat again.", 1.8)
     end
 end)
 

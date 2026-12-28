@@ -385,12 +385,12 @@ end
 
 F.tpToCheckpoint = function(cpNum)
     if S.tpEnabled == false then
-        F.Notify("Teleport OFF", "Aktifkan tombol Teleport: ON di Tab Teleport!", 2)
+        F.Notify("Teleport OFF", "Turn ON the Teleport button in the TELEPORT tab!", 2)
         return false
     end
     local myHrp = F.getHRP(S.player)
     if not myHrp then
-        F.Notify("TP Gagal", "Karakter belum siap!", 2)
+        F.Notify("TP Failed", "Character is not ready!", 2)
         return false
     end
     local targetCF = S.cpPositions[cpNum]
@@ -411,7 +411,7 @@ F.tpToCheckpoint = function(cpNum)
         F.Notify("TP -> " .. lbl, string.format("Pos: (%d, %d, %d)", math.floor(p.X), math.floor(p.Y), math.floor(p.Z)), 2)
         return true
     end
-    F.Notify("CP Belum Ter-Stream", "CP " .. cpNum .. " di luar render map. Respawn ke bawah atau rekam manual!", 3)
+    F.Notify("CP Not Streamed", "CP " .. cpNum .. " is outside the map render range. Respawn below or record it manually!", 3)
     return false
 end
 

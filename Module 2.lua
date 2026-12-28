@@ -888,10 +888,10 @@ pages.BackgroundTransparency = 1
 UI.pages = pages
 
 local TAB_HINTS = {
-    PLAYER = "Tekan tombol untuk ON/OFF. Geser slider untuk atur nilai.",
-    TELEPORT = "Cari nama pemain di kolom cari, lalu tekan tombol aksi.",
-    SUMMIT = "Simpan posisi dengan CP, lalu muat lagi kapan saja.",
-    MISC = "Menu Utility berisi alat tambahan. Tekan tombol untuk ON/OFF."
+    PLAYER = "Press buttons to toggle ON/OFF. Drag sliders to change values.",
+    TELEPORT = "Search a player name in the search box, then press an action button.",
+    SUMMIT = "Save positions with CP, then load them again anytime.",
+    MISC = "The Utility Menu holds extra tools. Press a button to toggle ON/OFF."
 }
 
 local tabHint = Instance.new("TextLabel", main)

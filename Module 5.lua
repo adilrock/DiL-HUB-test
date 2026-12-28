@@ -86,7 +86,7 @@ jumpBtn.MouseButton1Click:Connect(function()
         heldJumpOrigin = nil
         table.clear(activeTouches)
     else
-        F.Notify("Inf Jump (Auto-Bounce)", "Tap atau tahan tombol Jump untuk lompat berirama!", 2.2)
+        F.Notify("Inf Jump (Auto-Bounce)", "Tap or hold Jump to bounce in rhythm!", 2.2)
     end
 end)
 

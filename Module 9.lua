@@ -64,7 +64,7 @@ qsStroke.Thickness = 1
 qsStroke.Transparency = 0.45
 UI.tpQuickStopBtn = quickStopBtn
 
-local searchBox = F.createCleanTextBox(tpPage, UDim2.new(0.9, 0, 0, 26), UDim2.new(0.05, 0, 0, 172), "🔍 Cari nama / @username...", 10, false)
+local searchBox = F.createCleanTextBox(tpPage, UDim2.new(0.9, 0, 0, 26), UDim2.new(0.05, 0, 0, 172), "🔍 Search name / @username...", 10, false)
 UI.searchBox = searchBox
 
 local clearSearchBtn = Instance.new("TextButton", tpPage)
@@ -319,7 +319,7 @@ quickStopBtn.MouseButton1Click:Connect(function()
     elseif S.inspectedPlayer then
         closeActiveInspect()
         if F.Notify then
-            F.Notify("Outfit Inspector", "Inspeksi pemain ditutup.", 1.8)
+            F.Notify("Outfit Inspector", "Player inspector closed.", 1.8)
         end
     else
         syncQuickActionHeader()
@@ -518,7 +518,7 @@ local function getOrCreatePlayerRow(p)
                 end
             end)
         elseif F.Notify then
-            F.Notify("Outfit Inspector", "Modul Outfit Inspector belum siap!", 2.2)
+            F.Notify("Outfit Inspector", "Outfit Inspector module is not ready!", 2.2)
         end
     end)
 
@@ -577,7 +577,7 @@ local function getOrCreatePlayerRow(p)
         if F.startSpectate then
             F.startSpectate(curPlr)
         elseif F.Notify then
-            F.Notify("Spectate", "Modul Spectate belum dimuat!", 2)
+            F.Notify("Spectate", "Spectate module is not loaded!", 2)
         end
     end)
 
@@ -585,7 +585,7 @@ local function getOrCreatePlayerRow(p)
         local curPlr = ref.player
         if not isPlayerInServer(curPlr) or isLocalPlayer(curPlr) then return end
         if S.tpEnabled == false then
-            if F.Notify then F.Notify("Teleport OFF", "Aktifkan tombol Teleport: ON terlebih dahulu!", 2) end
+            if F.Notify then F.Notify("Teleport OFF", "Turn ON the Teleport button first!", 2) end
             return
         end
         task.spawn(function()
@@ -599,7 +599,7 @@ local function getOrCreatePlayerRow(p)
             end
             if not tHrp then
                 if F.Notify then
-                    F.Notify("TP Gagal", curPlr.DisplayName .. " berada di luar jangkauan stream map!", 2.5)
+                    F.Notify("TP Failed", curPlr.DisplayName .. " is outside the map stream range!", 2.5)
                 end
                 return
             end
@@ -608,7 +608,7 @@ local function getOrCreatePlayerRow(p)
             end
             local offsetCF = tHrp.CFrame * CFrame.new(0, 0.5, 2.8)
             if F.smartTeleport(offsetCF) and F.Notify then
-                F.Notify("TP Player", "Berhasil ke " .. curPlr.DisplayName, 1.8)
+                F.Notify("TP Player", "Teleported to " .. curPlr.DisplayName, 1.8)
             end
         end)
     end)
@@ -812,7 +812,7 @@ refreshBtn.MouseButton1Click:Connect(function()
     preloadAllFriendsBulk(true)
     refreshP()
     if F.Notify then
-        F.Notify("Player List", "Daftar pemain & teman diperbarui!", 1.5)
+        F.Notify("Player List", "Player and friend list refreshed!", 1.5)
     end
 end)
 

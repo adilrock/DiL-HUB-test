@@ -129,7 +129,7 @@ scanBtn.MouseButton1Click:Connect(function()
     if not F.scanAndCacheMapCPs then return end
     isScanningManual = true
     S.cpScanCancelled = false
-    scanBtn.Text = "⛔ Batalkan Scan"
+    scanBtn.Text = "⛔ Cancel Scan"
     if F.pruneClusteredCPs then
         pcall(F.pruneClusteredCPs)
     end
@@ -142,14 +142,14 @@ scanBtn.MouseButton1Click:Connect(function()
         if Hub.Alive == false or not ok then return end
         if wasCancelled then
             renderCPGrid(getMaxExistingCP())
-            F.Notify("Scan Dibatalkan", "Scan CP dihentikan.", 2)
+            F.Notify("Scan Cancelled", "CP scan stopped.", 2)
             return
         end
         renderCPGrid(maxCP > 0 and maxCP or 10)
         if totalCached > 0 then
-            F.Notify("Smart Scan Selesai", "Tersimpan " .. totalCached .. " titik CP tanpa lag!", 3)
+            F.Notify("Smart Scan Complete", "Saved " .. totalCached .. " CP points with no lag!", 3)
         else
-            F.Notify("Scan Info", "Dekati area Pos/Basecamp agar CP ter-stream ke memori!", 3)
+            F.Notify("Scan Info", "Move near the Pos/Basecamp area so CPs stream into memory!", 3)
         end
     end)
 end)
@@ -183,13 +183,13 @@ recBtn.MouseButton1Click:Connect(function()
         saveManualCPs()
         renderCPGrid(math.max(num, getMaxExistingCP()))
         recBox.Text = tostring(num + 1)
-        F.Notify("CP Direkam!", "Koordinat CP " .. num .. " masuk memori (Hijau).", 2)
+        F.Notify("CP Recorded!", "CP " .. num .. " coordinates saved to memory (Green).", 2)
     else
-        F.Notify("Record Gagal", "Masukkan angka CP yang valid!", 2)
+        F.Notify("Record Failed", "Enter a valid CP number!", 2)
     end
 end)
 
-local mapNameBox = F.createCleanTextBox(summitPage, UDim2.new(0.55, 0, 0, 24), UDim2.new(0.05, 0, 0, 186), "Wajib Isi Nama File!", 9, true)
+local mapNameBox = F.createCleanTextBox(summitPage, UDim2.new(0.55, 0, 0, 24), UDim2.new(0.05, 0, 0, 186), "Enter a File Name!", 9, true)
 
 local saveFileBtn = Instance.new("TextButton", summitPage)
 saveFileBtn.Size = UDim2.new(0.33, 0, 0, 24)
@@ -205,7 +205,7 @@ local selectedFile = nil
 local selectDropdownBtn = Instance.new("TextButton", summitPage)
 selectDropdownBtn.Size = UDim2.new(0.55, 0, 0, 24)
 selectDropdownBtn.Position = UDim2.new(0.05, 0, 0, 214)
-selectDropdownBtn.Text = "▼ Pilih File Save-an"
+selectDropdownBtn.Text = "▼ Select Save File"
 selectDropdownBtn.BackgroundColor3 = THEME.CARD_ROW
 selectDropdownBtn.TextColor3 = THEME.TEXT
 selectDropdownBtn.Font = Enum.Font.GothamMedium
@@ -284,12 +284,12 @@ end)
 
 saveFileBtn.MouseButton1Click:Connect(function()
     if not writefile then
-        F.Notify("Save Error", "Eksekutor tidak mendukung writefile", 3)
+        F.Notify("Save Error", "Executor does not support writefile", 3)
         return
     end
     local cleanName = mapNameBox.Text:gsub("^%s*(.-)%s*$", "%1"):gsub("[^%w_%-]", "_")
     if cleanName == "" then
-        F.Notify("Save Error", "Ketik nama file dulu!", 3)
+        F.Notify("Save Error", "Type a file name first!", 3)
         return
     end
     local dataToSave, c = {}, 0
@@ -306,7 +306,7 @@ saveFileBtn.MouseButton1Click:Connect(function()
         dataToSave[tostring(cpNum)] = row
     end
     if c == 0 then
-        F.Notify("Save Gagal", "Belum ada CP yang direkam!", 3)
+        F.Notify("Save Failed", "No CP recorded yet!", 3)
         return
     end
     local fileName = cleanName .. "_CPData.json"
@@ -320,15 +320,15 @@ saveFileBtn.MouseButton1Click:Connect(function()
         selectedFile = fileName
         selectDropdownBtn.Text = "📄 " .. cleanName
         mapNameBox.Text = ""
-        F.Notify("Save Sukses!", c .. " CP tersimpan!", 3)
+        F.Notify("Save Success!", c .. " CP saved!", 3)
     else
-        F.Notify("Save Error", "Gagal menulis file ke folder lokal!", 3)
+        F.Notify("Save Error", "Failed to write file to local folder!", 3)
     end
 end)
 
 loadFileBtn.MouseButton1Click:Connect(function()
     if not selectedFile or not readfile then
-        F.Notify("Load Error", "Pilih file terlebih dahulu!", 3)
+        F.Notify("Load Error", "Select a file first!", 3)
         return
     end
     local path = S.SAVE_FOLDER .. "/" .. selectedFile
@@ -357,9 +357,9 @@ loadFileBtn.MouseButton1Click:Connect(function()
         S.cpPaths = {}
         S.cpReasons = {}
         renderCPGrid(maxCP > 0 and maxCP or 10)
-        F.Notify("Load Sukses!", "Berhasil memuat " .. c .. " titik CP!", 3)
+        F.Notify("Load Success!", "Loaded " .. c .. " CP points!", 3)
     else
-        F.Notify("Load Gagal", "File rusak atau tidak ditemukan!", 3)
+        F.Notify("Load Failed", "File is corrupted or not found!", 3)
     end
 end)
 
@@ -389,20 +389,20 @@ Instance.new("UICorner", stopAutoBtn).CornerRadius = UDim.new(0, 8)
 runRangeBtn.MouseButton1Click:Connect(function()
     if S.isAutoSequencing or not F.tpToCheckpoint then return end
     if S.tpEnabled == false then
-        F.Notify("Teleport OFF", "Aktifkan tombol Teleport: ON di Tab Teleport!", 2)
+        F.Notify("Teleport OFF", "Turn ON the Teleport button in the TELEPORT tab!", 2)
         return
     end
     local startCP = tonumber(fromBox.Text)
     local endCP = tonumber(toBox.Text)
     local maxCP = math.max(1, getMaxExistingCP() or 1)
     if not startCP or not endCP then
-        if F.Notify then F.Notify("Auto Run Gagal", "Masukkan angka CP yang valid!", 2) end
+        if F.Notify then F.Notify("Auto Run Failed", "Enter a valid CP number!", 2) end
         return
     end
     startCP = math.clamp(math.floor(startCP), 1, maxCP)
     endCP = math.clamp(math.floor(endCP), 1, maxCP)
     if startCP == endCP then
-        if F.Notify then F.Notify("Auto Run Gagal", "Rentang CP tidak valid!", 2) end
+        if F.Notify then F.Notify("Auto Run Failed", "CP range is not valid!", 2) end
         return
     end
     S.isAutoSequencing = true
@@ -423,7 +423,7 @@ stopAutoBtn.MouseButton1Click:Connect(function()
         pcall(function() S.activeTween:Cancel() end)
         S.activeTween = nil
     end
-    F.Notify("Auto Run", "Auto Run dihentikan!", 2)
+    F.Notify("Auto Run", "Auto Run stopped!", 2)
 end)
 
 loadManualCPs()

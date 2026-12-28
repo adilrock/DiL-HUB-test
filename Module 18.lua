@@ -48,7 +48,7 @@ local UTILITY_PAD = 6
 local UTILITY_COUNT = 6
 local UTILITY_CONTENT_H = (UTILITY_PAD * 2) + (UTILITY_COUNT * UTILITY_ROW_H) + ((UTILITY_COUNT - 1) * UTILITY_ROW_GAP)
 
-local utilityGroupBtn = F.createButton(miscPage, "🛠️ Menu Utility (0/6 ON) ▼", 110, THEME.CARD)
+local utilityGroupBtn = F.createButton(miscPage, "🛠️ Utility Menu (0/6 ON) ▼", 110, THEME.CARD)
 UI.utilityGroupBtn = utilityGroupBtn
 
 local utilityParent = miscPage.Parent or miscPage
@@ -92,7 +92,7 @@ local function refreshUtilityGroupBtn()
       onCount = onCount + 1
     end
   end
-  utilityGroupBtn.Text = string.format("🛠️ Menu Utility (%d/%d ON) %s", onCount, #utilityRows, utilityOpen and "▲" or "▼")
+  utilityGroupBtn.Text = string.format("🛠️ Utility Menu (%d/%d ON) %s", onCount, #utilityRows, utilityOpen and "▲" or "▼")
 end
 
 local function createUtilityRow(text, idx, customColor)
@@ -342,7 +342,7 @@ local function setFullbrightState(state, silent)
   end
   if F.syncAtmospheres then pcall(F.syncAtmospheres) end
   if not silent and F.Notify then
-    F.Notify("Fullbright", want and "Pencahayaan terang & bebas kabut aktif!" or "Pencahayaan kembali normal.", 2)
+    F.Notify("Fullbright", want and "Fullbright and no fog are ON!" or "Lighting is back to normal.", 2)
   end
 end
 F.setFullbrightState = setFullbrightState
@@ -564,7 +564,7 @@ antiAfkBtn.MouseButton1Click:Connect(function()
   end
   antiAfkBtn.Text = F.formatToggleText("💤 Anti-AFK", S.antiAFK ~= false)
   if F.Notify then
-    F.Notify("Anti-AFK", (S.antiAFK ~= false) and "Proteksi idle 20 menit aktif (ON)" or "Anti-AFK dimatikan (OFF)", 2)
+    F.Notify("Anti-AFK", (S.antiAFK ~= false) and "20-minute idle protection is ON" or "Anti-AFK is OFF", 2)
   end
 end)
 
@@ -586,7 +586,7 @@ adminGuardBtn.MouseButton1Click:Connect(function()
   end
   adminGuardBtn.Text = "🛡️ Admin Guard: " .. tostring(S.adminGuardMode)
   if F.Notify then
-    F.Notify("Admin Guard", "Mode diubah ke: " .. tostring(S.adminGuardMode), 2)
+    F.Notify("Admin Guard", "Mode changed to: " .. tostring(S.adminGuardMode), 2)
   end
 end)
 
@@ -779,7 +779,7 @@ end))
 local function respawnInPlace()
   local targetCF = captureCurrentCharacterCF()
   if not targetCF then
-    if F.Notify then F.Notify("Respawn", "Posisi aman belum tersedia untuk Respawn di tempat.", 2) end
+    if F.Notify then F.Notify("Respawn", "No safe position is available yet for Respawn Here.", 2) end
     return
   end
 
@@ -807,7 +807,7 @@ local function respawnInPlace()
   end
 
   if F.Notify then
-    F.Notify("Respawn di Tempat", "Mereset karakter di titik posisi aman terakhir...", 2)
+    F.Notify("Respawn Here", "Resetting character at the last safe position...", 2)
   end
 
   local chr = S.player and S.player.Character
@@ -841,7 +841,7 @@ rejoinBtn.MouseButton1Click:Connect(function()
     F.rejoinServer()
     return
   end
-  if F.Notify then F.Notify("Rejoin", "Memuat ulang ke server ini...", 2) end
+  if F.Notify then F.Notify("Rejoin", "Reloading into this server...", 2) end
   task.spawn(function()
     local ok = false
     if #tostring(game.JobId) > 0 then
@@ -856,7 +856,7 @@ rejoinBtn.MouseButton1Click:Connect(function()
 end)
 
 -- 13. Hop Normal & Low Server
-local hopNormalBtn = createHalfButton("🌐 Hop Normal", 0.05, 244, THEME.CARD)
+local hopNormalBtn = createHalfButton("🌐 Normal Hop", 0.05, 244, THEME.CARD)
 local hopLowBtn = createHalfButton("👥 Low Server", 0.52, 244, THEME.SECONDARY)
 
 local hoppingBusy = false
@@ -864,7 +864,7 @@ local function fallbackServerHop(preferLow)
   if hoppingBusy then return end
   hoppingBusy = true
   if F.Notify then
-    F.Notify("Server Hop", preferLow and "Mencari server sepi..." or "Mencari server publik lain...", 2.4)
+    F.Notify("Server Hop", preferLow and "Searching for a low-player server..." or "Searching for another public server...", 2.4)
   end
   task.spawn(function()
     local order = preferLow and "Asc" or "Desc"
@@ -898,7 +898,7 @@ local function fallbackServerHop(preferLow)
         Svc.TeleportService:TeleportToPlaceInstance(game.PlaceId, targetId, S.player)
       end)
     elseif F.Notify then
-      F.Notify("Server Hop", "Tidak menemukan server alternatif yang tersedia.", 2.5)
+      F.Notify("Server Hop", "No alternative server was found.", 2.5)
     end
   end)
 end
@@ -918,7 +918,7 @@ copyJobBtn.MouseButton1Click:Connect(function()
   local jid = tostring(game.JobId or "")
   if copyClip and jid ~= "" then
     pcall(copyClip, jid)
-    if F.Notify then F.Notify("JobId Disalin", "Server ID: " .. tostring(S.serverId), 2) end
+    if F.Notify then F.Notify("JobId Copied", "Server ID: " .. tostring(S.serverId), 2) end
   elseif F.Notify then
     F.Notify("Copy JobId", jid ~= "" and jid or "Studio / Local Server", 2.5)
   end

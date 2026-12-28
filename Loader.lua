@@ -169,7 +169,7 @@ local function fetchAndCompileModule(item)
     local owner = tostring(GITHUB_CONFIG.Owner or ""):gsub("^%s*(.-)%s*$", "%1")
     local repo = tostring(GITHUB_CONFIG.Repo or ""):gsub("^%s*(.-)%s*$", "%1")
     if owner == "" or repo == "" or owner == "USERNAME_GITHUB_KAMU" then
-        return nil, "GITHUB_CONFIG.Owner belum diisi dengan username GitHub kamu!", false
+        return nil, "GITHUB_CONFIG.Owner is not set. Enter your GitHub username!", false
     end
 
     local safeFileKey = item.slot .. "_" .. tostring(item.file):gsub("[^%w_%-%.]", "_")
@@ -242,7 +242,7 @@ local function fetchAndCompileModule(item)
         end
     end
 
-    return nil, string.format("[%s - %s] File '%s' tidak ditemukan di repo %s/%s", item.slot, item.name, item.file, owner, repo), false, downloadTime, compileTime
+    return nil, string.format("[%s - %s] File '%s' not found in repo %s/%s", item.slot, item.name, item.file, owner, repo), false, downloadTime, compileTime
 end
 
 local totalModules = #MODULES
@@ -310,10 +310,10 @@ local okRun, fatalErr = pcall(function()
         if not slotRes.fn then
             table.insert(failedModules, item.slot)
             if DEBUG_MODE then
-                warn(string.format("[DiL Debug] %s gagal dimuat (unduh=%.1fms kompilasi=%.1fms): %s", item.slot, dlMs, cpMs, tostring(slotRes.err)))
+                warn(string.format("[DiL Debug] %s failed to load (download=%.1fms compile=%.1fms): %s", item.slot, dlMs, cpMs, tostring(slotRes.err)))
             end
             if item.critical then
-                error(slotRes.err or ("Gagal memuat modul kritis " .. item.slot), 0)
+                error(slotRes.err or ("Failed to load critical module " .. item.slot), 0)
             else
                 notifyIssue(slotRes.err)
             end
@@ -324,7 +324,7 @@ local okRun, fatalErr = pcall(function()
             end)
             local execMs = (os.clock() - execStart) * 1000
             if DEBUG_MODE then
-                warn(string.format("[DiL Debug] %s dimuat (%s) unduh=%.1fms kompilasi=%.1fms eksekusi=%.1fms",
+                warn(string.format("[DiL Debug] %s loaded (%s) download=%.1fms compile=%.1fms execute=%.1fms",
                     item.slot,
                     slotRes.freshOk and "fresh" or "cache",
                     dlMs,
@@ -351,7 +351,7 @@ end
 
 env.__dil_loaded_commit = latestSha or targetRef
 if #failedModules > 0 then
-    notifyIssue(string.format("%d modul gagal dimuat: %s", #failedModules, table.concat(failedModules, ", ")))
+    notifyIssue(string.format("%d modules failed to load: %s", #failedModules, table.concat(failedModules, ", ")))
 end
 
 env.__ldr_busy = false

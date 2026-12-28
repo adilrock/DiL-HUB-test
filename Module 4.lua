@@ -249,7 +249,7 @@ F.setFreezeState = function(state, silent)
     end
     syncCharacterLockState()
     if not silent and F.Notify then
-        F.Notify("Freeze Player", S.freezeEnabled and "Posisi & arah hadap dikunci penuh (ON)" or "Karakter bebas bergerak (OFF)", 2)
+        F.Notify("Freeze Player", S.freezeEnabled and "Position and facing are fully locked (ON)" or "Character can move freely (OFF)", 2)
     end
 end
 
@@ -351,7 +351,7 @@ track(Svc.RunService.RenderStepped:Connect(function(dt)
                 S.freezeCFrame = safeCF
                 S.freezeWakeTick = os.clock()
             end
-            F.Notify("Anti-Void", "Kamu diselamatkan dari Void!", 2)
+            F.Notify("Anti-Void", "You were saved from the Void!", 2)
         end
     end
 end))

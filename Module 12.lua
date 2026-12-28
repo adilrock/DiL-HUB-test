@@ -102,14 +102,14 @@ F.openNativeRobloxInspect = function(targetPlr)
             end
         end)
         if not menuAllowed then
-            if F.Notify then F.Notify("ESC UI", "Menu ESC Inspect dikunci oleh sistem map ini.", 2.5) end
+            if F.Notify then F.Notify("ESC UI", "ESC Inspect menu is locked by this map's system.", 2.5) end
             return
         end
         local okOpen = pcall(function()
             Svc.GuiService:InspectPlayerFromUserId(targetPlr.UserId)
         end)
         if not okOpen and F.Notify then
-            F.Notify("ESC UI", "Gagal membuka menu ESC Roblox untuk pemain ini.", 2.2)
+            F.Notify("ESC UI", "Failed to open the Roblox ESC menu for this player.", 2.2)
         end
     end)
 end

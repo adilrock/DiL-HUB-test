@@ -371,7 +371,7 @@ F.setAntiAfkState = function(state, silent)
         fireVirtualUserReset()
     end
     if not silent and F.Notify then
-        F.Notify("Anti-AFK", S.antiAFK and "Proteksi Anti-AFK Semua Game aktif (ON)" or "Anti-AFK dinonaktifkan (OFF)", 2.2)
+        F.Notify("Anti-AFK", S.antiAFK and "Anti-AFK protection is ON for all games" or "Anti-AFK is OFF", 2.2)
     end
 end
 
@@ -387,7 +387,7 @@ local function performServerHop(preferLowPop)
     end
 
     if F.Notify then
-        F.Notify("Server Hop", preferLowPop and "Mencari server paling sepi (1-3 pemain)..." or "Mencari server publik lain...", 2.5)
+        F.Notify("Server Hop", preferLowPop and "Searching for the lowest-player server (1-3 players)..." or "Searching for another public server...", 2.5)
     end
 
     task.spawn(function()
@@ -558,11 +558,11 @@ local function handleDetectedStaff(p, roleLabel)
     if not isOtherServerPlayer(p) or S.adminGuardMode == "OFF" then return end
     if S.adminGuardMode == "Auto-Hop" then
         if F.Notify then
-            F.Notify("🛡️ Admin Auto-Hop!", p.DisplayName .. " [" .. roleLabel .. "] terdeteksi! Pindah server...", 5)
+            F.Notify("🛡️ Admin Auto-Hop!", p.DisplayName .. " [" .. roleLabel .. "] detected! Switching server...", 5)
         end
         performServerHop(true)
     elseif S.adminGuardMode == "Notify" and F.Notify then
-        F.Notify("⚠️ STAFF DI SERVER!", p.DisplayName .. " (@" .. p.Name .. ") | " .. roleLabel, 6)
+        F.Notify("⚠️ STAFF IN SERVER!", p.DisplayName .. " (@" .. p.Name .. ") | " .. roleLabel, 6)
     end
 end
 

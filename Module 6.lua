@@ -415,7 +415,7 @@ local function setFreecamState(state)
         Svc.RunService:BindToRenderStep(fcBindName, Enum.RenderPriority.Camera.Value + 10, function(dt)
             pcall(stepFreecam, dt)
         end)
-        F.Notify("Freecam Mode", Svc.UIS.TouchEnabled and "Gunakan Analog & Geser Layar untuk menggerakkan kamera!" or "WASD + E/Q | Tahan Klik-Kanan / [V] untuk menoleh", 2.8)
+        F.Notify("Freecam Mode", Svc.UIS.TouchEnabled and "Use the joystick and drag the screen to move the camera!" or "WASD + E/Q | Hold Right-Click / [V] to look around", 2.8)
     else
         pcall(function() Svc.RunService:UnbindFromRenderStep(fcBindName) end)
         if Svc.UIS.MouseBehavior ~= Enum.MouseBehavior.Default then
@@ -465,14 +465,14 @@ end)
 
 fcTpHereBtn.MouseButton1Click:Connect(function()
     if S.tpEnabled == false then
-        F.Notify("Teleport OFF", "Aktifkan tombol Teleport: ON di Tab Teleport!", 2)
+        F.Notify("Teleport OFF", "Turn ON the Teleport button in the TELEPORT tab!", 2)
         return
     end
     local targetCF = CFrame.new(camPos) * CFrame.fromEulerAnglesYXZ(0, camYaw, 0)
     setFreecamState(false)
     task.spawn(function()
         if F.smartTeleport(targetCF) then
-            F.Notify("Freecam Mode", "Karakter dipindahkan ke posisi kamera!", 2)
+            F.Notify("Freecam Mode", "Character moved to the camera position!", 2)
         end
     end)
 end)

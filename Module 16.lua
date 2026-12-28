@@ -1947,14 +1947,14 @@ F.setFarClickState = function(state, silent)
   if want then
     startDeferredFarBoot(far.bootToken)
     syncPotatoQuery()
-    if not silent and F.Notify then F.Notify("Far Click ON", "Bisa klik / tap pemain jarak jauh di PC & Android!", 2.2) end
+    if not silent and F.Notify then F.Notify("Far Click ON", "Click / tap far-away players on PC & Android!", 2.2) end
   else
     table.clear(pendingTaps)
     far.latestTapInp = nil
     clearFarSpoof()
     far.cacheChr, far.cachePart, far.cachePos, far.cacheT = nil, nil, nil, 0
     clearFarConns(); restoreFarProps(); syncPotatoQuery()
-    if not silent and F.Notify then F.Notify("Far Click OFF", "Jarak klik pemain kembali normal.", 2) end
+    if not silent and F.Notify then F.Notify("Far Click OFF", "Player click distance is back to normal.", 2) end
   end
 end
 F.toggleFarClick = function() F.setFarClickState(not S.farClickEnabled, false) end
@@ -2196,7 +2196,7 @@ F.togglePotatoFps = function()
     -- Turning OFF is allowed even while the first sweep is still running.
     -- restoreFpsBoost bumps sweepToken; the sweep task stops at its next check.
     restoreFpsBoost()
-    if F.Notify then F.Notify("Potato Boost OFF", "Tekstur, langit & avatar dikembalikan ke normal!", 2.2) end
+    if F.Notify then F.Notify("Potato Boost OFF", "Textures, sky, and avatars are back to normal!", 2.2) end
     return
   end
   if st.busy then return end
@@ -2247,7 +2247,7 @@ F.togglePotatoFps = function()
         if fpsBefore and fpsAfter then parts[#parts + 1] = string.format("FPS: %d -> %d", fpsBefore, fpsAfter) end
         if memBefore and memAfter then parts[#parts + 1] = string.format("RAM: %d MB (-%d MB)", memAfter, math.max(0, memBefore - memAfter)) end
         if #parts == 0 then parts[1] = "Dungeon Sync ON!" end
-        F.Notify("Potato Mode Aktif", string.format("VFX:%d | Prop:%d | Avatar:%d dihapus! %s", st.purged, st.foliage, st.acc, table.concat(parts, " | ")), 3.6)
+        F.Notify("Potato Mode ON", string.format("VFX:%d | Prop:%d | Avatar:%d removed! %s", st.purged, st.foliage, st.acc, table.concat(parts, " | ")), 3.6)
       end
     end
   end)

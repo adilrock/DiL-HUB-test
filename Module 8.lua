@@ -107,9 +107,9 @@ local function setClickTpState(state)
             if F.clampGuiToViewport then F.clampGuiToViewport(mobClickPill) end
         end
         if Svc.UIS.TouchEnabled and not Svc.UIS.KeyboardEnabled then
-            F.Notify("Click-TP Aktif", "Tap singkat ke tanah untuk TP! (Geser layar tetap aman)", 2.8)
+            F.Notify("Click-TP ON", "Tap the ground to teleport! (Dragging the screen is safe)", 2.8)
         else
-            F.Notify("Click-TP Aktif", "Tahan [Left-Ctrl + Klik Kiri] ke titik tujuan!", 2.8)
+            F.Notify("Click-TP ON", "Hold [Left-Ctrl + Left-Click] at the target point!", 2.8)
         end
     else
         mobClickPill.Visible = false
@@ -154,7 +154,7 @@ local function performRaycastClickTP(screenX, screenY)
 
     if S.tpEnabled == false then
         lastClickTpTime = now
-        F.Notify("Teleport OFF", "Aktifkan tombol Teleport: ON terlebih dahulu!", 2)
+        F.Notify("Teleport OFF", "Turn ON the Teleport button first!", 2)
         return
     end
 
@@ -275,7 +275,7 @@ local function savePlaceBookmarks()
             if bm and bm.cf then
                 local _, yaw, _ = bm.cf:ToEulerAnglesYXZ()
                 table.insert(payload, {
-                    name = tostring(bm.name or "Lokasi"),
+                    name = tostring(bm.name or "Location"),
                     pos = {
                         math.floor(bm.cf.X * 100) / 100,
                         math.floor(bm.cf.Y * 100) / 100,
@@ -302,7 +302,7 @@ bmHeader.TextSize = 9
 bmHeader.BackgroundTransparency = 1
 bmHeader.TextXAlignment = Enum.TextXAlignment.Left
 
-local bmNameBox = F.createCleanTextBox(tpPage, UDim2.new(0.55, 0, 0, 26), UDim2.new(0.05, 0, 0, 361), "Nama Lokasi (Opsional)", 9, true)
+local bmNameBox = F.createCleanTextBox(tpPage, UDim2.new(0.55, 0, 0, 26), UDim2.new(0.05, 0, 0, 361), "Location Name (Optional)", 9, true)
 
 local addBmBtn = Instance.new("TextButton", tpPage)
 addBmBtn.Size = UDim2.new(0.33, 0, 0, 26)
@@ -337,7 +337,7 @@ local function renderBookmarks()
     if #S.savedBookmarks == 0 then
         local empty = Instance.new("TextLabel", bmList)
         empty.Size = UDim2.new(0.9, 0, 0, 26)
-        empty.Text = "Belum ada bookmark posisi tersimpan di map ini"
+        empty.Text = "No saved position bookmarks in this map yet"
         empty.TextColor3 = THEME.PLACEHOLDER
         empty.Font = Enum.Font.Gotham
         empty.TextSize = 8
@@ -384,13 +384,13 @@ local function renderBookmarks()
 
         tpBmBtn.MouseButton1Click:Connect(function()
             if S.tpEnabled == false then
-                F.Notify("Teleport OFF", "Aktifkan tombol Teleport: ON terlebih dahulu!", 2)
+                F.Notify("Teleport OFF", "Turn ON the Teleport button first!", 2)
                 return
             end
             task.spawn(function()
                 F.safeStreamAround(bm.cf.Position, 2)
                 if F.smartTeleport(bm.cf) then
-                    F.Notify("Bookmark TP", "Teleport ke: " .. bm.name, 1.5)
+                    F.Notify("Bookmark TP", "Teleport to: " .. bm.name, 1.5)
                 end
             end)
         end)
@@ -399,7 +399,7 @@ local function renderBookmarks()
             table.remove(S.savedBookmarks, idx)
             savePlaceBookmarks()
             renderBookmarks()
-            F.Notify("Bookmark", "Lokasi '" .. bm.name .. "' dihapus", 1.5)
+            F.Notify("Bookmark", "Location '" .. bm.name .. "' deleted", 1.5)
         end)
     end
     bmList.CanvasSize = UDim2.new(0, 0, 0, (#S.savedBookmarks * 30) + 8)
@@ -408,16 +408,16 @@ F.renderBookmarks = renderBookmarks
 
 addBmBtn.MouseButton1Click:Connect(function()
     local myHrp = F.getHRP(S.player)
-    if not myHrp then F.Notify("Error", "Karakter belum siap!", 2); return end
+    if not myHrp then F.Notify("Error", "Character is not ready!", 2); return end
     local cleanName = bmNameBox.Text:gsub("^%s*(.-)%s*$", "%1")
-    if cleanName == "" then cleanName = "Lokasi #" .. (#S.savedBookmarks + 1) end
+    if cleanName == "" then cleanName = "Location #" .. (#S.savedBookmarks + 1) end
     local _, curYaw, _ = myHrp.CFrame:ToEulerAnglesYXZ()
     local savedCF = CFrame.new(myHrp.Position) * CFrame.fromEulerAnglesYXZ(0, curYaw, 0)
     table.insert(S.savedBookmarks, { name = cleanName, cf = savedCF })
     bmNameBox.Text = ""
     savePlaceBookmarks()
     renderBookmarks()
-    F.Notify("Bookmark Saved", "Tersimpan otomatis: " .. cleanName, 2)
+    F.Notify("Bookmark Saved", "Auto-saved: " .. cleanName, 2)
 end)
 
 renderBookmarks()

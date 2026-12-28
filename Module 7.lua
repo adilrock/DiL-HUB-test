@@ -344,7 +344,7 @@ local function stopSpectating(silent)
     stoppingSpec = false
     if F.refreshP then pcall(F.refreshP) end
     if wasActive and not silent and F.Notify then
-        F.Notify("Spectate OFF", "Kamera kembali ke karakter sendiri.", 1.8)
+        F.Notify("Spectate OFF", "Camera returned to your character.", 1.8)
     end
 end
 F.stopSpectating = stopSpectating
@@ -422,14 +422,14 @@ local function startSpectating(targetPlayer)
 
     if attachedNow then
         if F.Notify then
-            F.Notify("Spectate ON", "Memantau " .. targetPlayer.DisplayName .. " (@" .. targetPlayer.Name .. ")", 2)
+            F.Notify("Spectate ON", "Spectating " .. targetPlayer.DisplayName .. " (@" .. targetPlayer.Name .. ")", 2)
         end
         return
     end
 
     task.spawn(function()
         if F.Notify then
-            F.Notify("Spectate", "Memuat area karakter " .. targetPlayer.DisplayName .. "...", 1.8)
+            F.Notify("Spectate", "Loading area for character " .. targetPlayer.DisplayName .. "...", 1.8)
         end
 
         for _ = 1, 20 do
@@ -443,7 +443,7 @@ local function startSpectating(targetPlayer)
 
             if applySpectateCamera(targetPlayer, true) then
                 if F.Notify then
-                    F.Notify("Spectate ON", "Memantau " .. targetPlayer.DisplayName .. " (@" .. targetPlayer.Name .. ")", 2)
+                    F.Notify("Spectate ON", "Spectating " .. targetPlayer.DisplayName .. " (@" .. targetPlayer.Name .. ")", 2)
                 end
                 return
             end
@@ -457,7 +457,7 @@ local function startSpectating(targetPlayer)
         end
 
         if Hub.Alive ~= false and myToken == spectateToken and isSamePlayer(activeSpecTarget, targetPlayer) and F.Notify then
-            F.Notify("Spectate Info", targetPlayer.DisplayName .. " berada jauh di luar stream server.", 2.5)
+            F.Notify("Spectate Info", targetPlayer.DisplayName .. " is far outside the server stream.", 2.5)
         end
     end)
 end
@@ -497,7 +497,7 @@ track(Svc.Players.PlayerRemoving:Connect(function(p)
     if isSamePlayer(activeSpecTarget, p) then
         stopSpectating(true)
         if F.Notify then
-            F.Notify("Spectate OFF", p.DisplayName .. " keluar dari server.", 2)
+            F.Notify("Spectate OFF", p.DisplayName .. " left the server.", 2)
         end
     end
 end))

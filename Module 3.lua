@@ -463,7 +463,6 @@ if gui then
                 if Hub.Alive and desc and desc.Parent and not enhancedTextBoxes[desc] then
                     local ph = tostring(desc.PlaceholderText or ""):lower()
                     local autoClr = (desc.ClearTextOnFocus == true)
-                        or (ph:find("cari", 1, true) ~= nil)
                         or (ph:find("search", 1, true) ~= nil)
                         or (ph:find("filter", 1, true) ~= nil)
                     enhanceTextBoxFocus(desc, autoClr, nil)
@@ -485,7 +484,6 @@ F.createCleanTextBox = function(parent, size, pos, placeholder, textSize, clearO
 
     local phLow = tostring(placeholder or ""):lower()
     local shouldAutoClear = (clearOnFocus == true)
-        or (phLow:find("cari", 1, true) ~= nil)
         or (phLow:find("search", 1, true) ~= nil)
         or (phLow:find("filter", 1, true) ~= nil)
 

@@ -323,7 +323,7 @@ nativeEscInspectBtn.MouseButton1Click:Connect(function()
     if S.inspectedPlayer and F.openNativeRobloxInspect then
         F.openNativeRobloxInspect(S.inspectedPlayer)
     elseif F.Notify then
-        F.Notify("ESC UI", "Pilih pemain yang masih berada di server!", 2)
+        F.Notify("ESC UI", "Pick a player who is still in the server!", 2)
     end
 end)
 
@@ -429,7 +429,7 @@ local function createInspectCard(session, entry, layoutOrder)
     copyBtn.MouseButton1Click:Connect(function()
         if setclipboard then
             pcall(function() setclipboard(tostring(numId)) end)
-            F.Notify("ID Disalin!", (isBundle and "Bundle ID: " or "Asset ID: ") .. tostring(numId), 2)
+            F.Notify("ID Copied!", (isBundle and "Bundle ID: " or "Asset ID: ") .. tostring(numId), 2)
         end
     end)
 
@@ -532,7 +532,7 @@ F.inspectPlayerOutfit = function(targetPlr)
 
     inspectAvatarIcon.Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=48&h=48", targetPlr.UserId)
     inspectTitleLbl.Text = string.format("%s (@%s)", targetPlr.DisplayName, targetPlr.Name)
-    totalOutfitPriceLbl.Text = "⏳ Menyinkronkan outfit..."
+    totalOutfitPriceLbl.Text = "⏳ Syncing outfit..."
     itemCountLbl.Text = ""
 
     if F.refreshP then pcall(F.refreshP) end
@@ -543,7 +543,7 @@ F.inspectPlayerOutfit = function(targetPlr)
 
     task.spawn(function()
         if not F.collectPlayerOutfitEntries then
-            totalOutfitPriceLbl.Text = "⚠️ Backend Outfit belum dimuat!"
+            totalOutfitPriceLbl.Text = "⚠️ Outfit backend is not loaded yet!"
             return
         end
 
@@ -556,7 +556,7 @@ F.inspectPlayerOutfit = function(targetPlr)
         if #finalEntries == 0 then
             local emptyLbl = Instance.new("TextLabel", inspectScroll)
             emptyLbl.Size = UDim2.new(1, -12, 0, 40)
-            emptyLbl.Text = "Tidak ada item katalog yang sedang digunakan."
+            emptyLbl.Text = "No catalog items are equipped."
             emptyLbl.TextColor3 = THEME.SUBTEXT
             emptyLbl.Font = Enum.Font.GothamMedium
             emptyLbl.TextSize = 10

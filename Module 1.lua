@@ -333,7 +333,7 @@ end
 
 F.smartTeleport = function(targetCFrame)
     if S.tpEnabled == false then
-        if F.Notify then F.Notify("Teleport OFF", "Aktifkan tombol Teleport: ON di Tab Teleport!", 2) end
+        if F.Notify then F.Notify("Teleport OFF", "Turn ON the Teleport button in the TELEPORT tab!", 2) end
         return false
     end
 
