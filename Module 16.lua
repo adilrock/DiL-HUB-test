@@ -56,6 +56,7 @@ local firePP = (type(fireproximityprompt) == "function" and fireproximityprompt)
 local fireSig = (type(firesignal) == "function" and firesignal) or nil
 local getConns = (type(getconnections) == "function" and getconnections) or nil
 local getCaller = (type(getcallingscript) == "function" and getcallingscript) or nil
+local copyClip = (type(setclipboard) == "function" and setclipboard) or (type(toclipboard) == "function" and toclipboard) or nil
 
 local plrMouse = nil
 pcall(function() plrMouse = (S.player or rawLP):GetMouse() end)
@@ -1337,7 +1338,10 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
       end
       local ext = 0
       if nCD == 0 then ext = #findExternalWeldedCDs(chr) end
-      F.Notify("Far Click Debug", string.format("dist=%d o=%d rc=%d cam=%d hit=%d hf=%d hn=%d p=%d wsc=%d spc=%d", math.floor(realCharDist + 0.5), far.dbgOv or 0, far.dbgRc or 0, far.dbgCam or 0, far.dbgHit or 0, far.dbgHitF or 0, far.dbgHitN or 0, far.dbgPart or 0, far.dbgWsC or 0, far.dbgSpC or 0), 6)
+      local dbgText = string.format("dist=%d o=%d rc=%d cam=%d hit=%d hf=%d hn=%d p=%d wsc=%d spc=%d", math.floor(realCharDist + 0.5), far.dbgOv or 0, far.dbgRc or 0, far.dbgCam or 0, far.dbgHit or 0, far.dbgHitF or 0, far.dbgHitN or 0, far.dbgPart or 0, far.dbgWsC or 0, far.dbgSpC or 0)
+      if copyClip then pcall(copyClip, dbgText) end
+      pcall(print, "[FarClick Debug] " .. dbgText)
+      F.Notify("Far Click Debug (copied)", dbgText, 6)
     end
   end
 
