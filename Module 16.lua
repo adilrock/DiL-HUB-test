@@ -1338,9 +1338,16 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
       end
       local ext = 0
       if nCD == 0 then ext = #findExternalWeldedCDs(chr) end
-      local dbgText = string.format("dist=%d o=%d rc=%d cam=%d hit=%d hf=%d hn=%d p=%d wsc=%d spc=%d", math.floor(realCharDist + 0.5), far.dbgOv or 0, far.dbgRc or 0, far.dbgCam or 0, far.dbgHit or 0, far.dbgHitF or 0, far.dbgHitN or 0, far.dbgPart or 0, far.dbgWsC or 0, far.dbgSpC or 0)
-      if copyClip then pcall(copyClip, dbgText) end
-      pcall(print, "[FarClick Debug] " .. dbgText)
+      local fires = {}
+      local cutoff = nowT - 7
+      for _, rec in ipairs(far.dbgFires or {}) do
+        if rec[1] >= cutoff then fires[#fires + 1] = rec[2] end
+      end
+      local dbgText = string.format("dist=%d o=%d rc=%d cam=%d hit=%d hf=%d hn=%d p=%d wsc=%d spc=%d fs=%d", math.floor(realCharDist + 0.5), far.dbgOv or 0, far.dbgRc or 0, far.dbgCam or 0, far.dbgHit or 0, far.dbgHitF or 0, far.dbgHitN or 0, far.dbgPart or 0, far.dbgWsC or 0, far.dbgSpC or 0, #fires)
+      local fullText = dbgText
+      if #fires > 0 then fullText = fullText .. "\n" .. table.concat(fires, "\n") end
+      if copyClip then pcall(copyClip, fullText) end
+      pcall(print, "[FarClick Debug] " .. fullText)
       F.Notify("Far Click Debug (copied)", dbgText, 6)
     end
   end
@@ -1562,7 +1569,9 @@ local NC_KINDS = {
   GetPartBoundsInBox = 10,
   GetPartBoundsInRadius = 11,
   GetPartsInPart = 12,
-  GetPartsInRadius = 13
+  GetPartsInRadius = 13,
+  FireServer = 20,
+  InvokeServer = 21
 }
 
 pcall(function()
@@ -1920,10 +1929,37 @@ pcall(function()
           if (os.clock() - f.lastCoordT) <= 0.9 then f.dbgWsC = (f.dbgWsC or 0) + 1 end
         end
         return res
-      elseif k >= 10 then
+      elseif k >= 10 and k < 20 then
         if not f.simCall then
           f.dbgSp = (f.dbgSp or 0) + 1
           if (os.clock() - f.lastCoordT) <= 0.9 then f.dbgSpC = (f.dbgSpC or 0) + 1 end
+        end
+        return oldNc(self, ...)
+      elseif k == 20 or k == 21 then
+        if not f.simCall then
+          local nm, path = "?", "?"
+          pcall(function()
+            nm = tostring(self.Name)
+            local par = self.Parent
+            path = (par and par:IsA("PlayerGui")) and "PlayerGui" or ((par and tostring(par.Name)) or "?")
+          end)
+          local argc = select("#", ...)
+          local parts = {}
+          for i = 1, math.min(argc, 4) do
+            local ok, sv = pcall(function()
+              local v = select(i, ...)
+              local t = typeof(v)
+              if t == "Instance" then return v.ClassName .. ":" .. v.Name end
+              if t == "string" then return v end
+              return tostring(v)
+            end)
+            local sv2 = ok and tostring(sv) or "?"
+            if #sv2 > 30 then sv2 = sv2:sub(1, 30) .. "~" end
+            parts[#parts + 1] = sv2
+          end
+          f.dbgFires = f.dbgFires or {}
+          f.dbgFires[#f.dbgFires + 1] = { os.clock(), (k == 20 and "F " or "I ") .. nm .. "@" .. path .. "(" .. table.concat(parts, ",") .. ")" }
+          if #f.dbgFires > 40 then table.remove(f.dbgFires, 1) end
         end
         return oldNc(self, ...)
       end
