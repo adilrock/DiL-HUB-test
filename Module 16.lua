@@ -56,7 +56,6 @@ local firePP = (type(fireproximityprompt) == "function" and fireproximityprompt)
 local fireSig = (type(firesignal) == "function" and firesignal) or nil
 local getConns = (type(getconnections) == "function" and getconnections) or nil
 local getCaller = (type(getcallingscript) == "function" and getcallingscript) or nil
-local copyClip = (type(setclipboard) == "function" and setclipboard) or (type(toclipboard) == "function" and toclipboard) or nil
 
 local plrMouse = nil
 pcall(function() plrMouse = (S.player or rawLP):GetMouse() end)
@@ -1234,28 +1233,6 @@ local function findExternalWeldedCDs(chr)
   return out
 end
 
-local function countOverlayButtons(chr)
-  local n = 0
-  for _, d in ipairs(chr:GetDescendants()) do
-    if d.ClassName == "BillboardGui" and d.Enabled then
-      for _, g in ipairs(d:GetDescendants()) do
-        if g:IsA("GuiButton") and g.Visible then n = n + 1 end
-      end
-    end
-  end
-  local pg = S.player and S.player:FindFirstChildOfClass("PlayerGui")
-  if pg then
-    for _, d in ipairs(pg:GetDescendants()) do
-      if d.ClassName == "BillboardGui" and d.Adornee and (d.Adornee == chr or d.Adornee:IsDescendantOf(chr)) then
-        for _, g in ipairs(d:GetDescendants()) do
-          if g:IsA("GuiButton") and g.Visible then n = n + 1 end
-        end
-      end
-    end
-  end
-  return n
-end
-
 local function tryFireOverlayBillboardBtn(chr)
   local candidates = {}
   local function collectFromBB(bb)
@@ -1326,42 +1303,6 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
   local cam = Svc.Workspace.CurrentCamera or S.camera
   local camDist = (cam and rPos) and (rPos - cam.CFrame.Position).Magnitude or FAR_RAY
   if not pierced and realCharDist <= KEEP_NATIVE then return end
-
-  if S.farClickEnabled and type(F.Notify) == "function" then
-    local nowT = os.clock()
-    if (nowT - (far.dbgT or 0)) > 1.5 then
-      far.dbgT = nowT
-      local nCD, nPP = 0, 0
-      for _, d in ipairs(chr:GetDescendants()) do
-        if d:IsA("ClickDetector") then nCD = nCD + 1
-        elseif d:IsA("ProximityPrompt") then nPP = nPP + 1 end
-      end
-      local ext = 0
-      if nCD == 0 then ext = #findExternalWeldedCDs(chr) end
-      local bO, bRc, bCam, bHit, bHf, bHn, bP, bWs, bSp = far.dbgOv or 0, far.dbgRc or 0, far.dbgCam or 0, far.dbgHit or 0, far.dbgHitF or 0, far.dbgHitN or 0, far.dbgPart or 0, far.dbgWsC or 0, far.dbgSpC or 0
-      local bPP, bPC, bRS = far.dbgPartPos or 0, far.dbgPartCf or 0, far.dbgRayS or 0
-      local distR = math.floor(realCharDist + 0.5)
-      task.delay(1.0, function()
-        if Hub.Alive == false then return end
-        local fires, calls = {}, {}
-        for _, rec in ipairs(far.dbgFires or {}) do
-          if rec[1] >= (nowT - 0.2) then fires[#fires + 1] = rec[2] end
-        end
-        for _, rec in ipairs(far.dbgCalls or {}) do
-          if rec[1] >= (nowT - 0.2) then calls[#calls + 1] = rec[2] end
-        end
-        local dbgText = string.format("dist=%d o=%d rc=%d cam=%d hit=%d hf=%d hn=%d p=%d pp=%d pc=%d rs=%d wsc=%d spc=%d fs=%d to=%d", distR, (far.dbgOv or 0) - bO, (far.dbgRc or 0) - bRc, (far.dbgCam or 0) - bCam, (far.dbgHit or 0) - bHit, (far.dbgHitF or 0) - bHf, (far.dbgHitN or 0) - bHn, (far.dbgPart or 0) - bP, (far.dbgPartPos or 0) - bPP, (far.dbgPartCf or 0) - bPC, (far.dbgRayS or 0) - bRS, (far.dbgWsC or 0) - bWs, (far.dbgSpC or 0) - bSp, #fires, far.dbgOv or 0)
-        local fullText = dbgText
-        if far.dbgSim then fullText = fullText .. "\nsim=" .. tostring(far.dbgSim) end
-        if far.dbgErr then fullText = fullText .. "\nerr=" .. tostring(far.dbgErr) end
-        if #calls > 0 then fullText = fullText .. "\n" .. table.concat(calls, "\n") end
-        if #fires > 0 then fullText = fullText .. "\n" .. table.concat(fires, "\n") end
-        if copyClip then pcall(copyClip, fullText) end
-        pcall(print, "[FarClick Debug] " .. fullText)
-        F.Notify("Far Click Debug (copied)", dbgText, 6)
-      end)
-    end
-  end
 
   local cds, seen = {}, {}
   local function push(cd)
@@ -1574,15 +1515,7 @@ local NC_KINDS = {
   GetPivot = 4,
   ScreenPointToRay = 5,
   ViewportPointToRay = 6,
-  GetMouseLocation = 7,
-  WorldToScreenPoint = 8,
-  WorldToViewportPoint = 9,
-  GetPartBoundsInBox = 10,
-  GetPartBoundsInRadius = 11,
-  GetPartsInPart = 12,
-  GetPartsInRadius = 13,
-  FireServer = 20,
-  InvokeServer = 21
+  GetMouseLocation = 7
 }
 
 pcall(function()
@@ -1670,10 +1603,6 @@ pcall(function()
     if k == 3 or k == 4 then
       local chr = far.spoofParts[self]
       if not chr then return oldIdx(self, key) end
-      if not far.simCall then
-        far.dbgPart = (far.dbgPart or 0) + 1
-        if k == 3 then far.dbgPartPos = (far.dbgPartPos or 0) + 1 else far.dbgPartCf = (far.dbgPartCf or 0) + 1 end
-      end
       local realVal = oldIdx(self, key)
       local prevI, prevN = far.inIdx, far.inNc
       far.inIdx, far.inNc = true, true
@@ -1687,7 +1616,6 @@ pcall(function()
         local sp = far.spoofRay[self]
         local chr = far.spoofParts[sp] or far.partChr[sp]
         if chr and os.clock() <= far.spoofExp then
-          if not far.simCall then far.dbgRayS = (far.dbgRayS or 0) + 1 end
           local realVal = oldIdx(self, key)
           local prevI, prevN = far.inIdx, far.inNc
           far.inIdx, far.inNc = true, true
@@ -1699,7 +1627,6 @@ pcall(function()
       end
       return oldIdx(self, key)
     end
-    if not far.simCall then far.dbgMouse = (far.dbgMouse or 0) + 1 end
     local realVal = oldIdx(self, key)
     local prevI, prevN = far.inIdx, far.inNc
     far.inIdx, far.inNc = true, true
@@ -1781,7 +1708,6 @@ pcall(function()
 
   ncCtl.post = function(kind, self, r1, r2, r3, r4, argc, a1, a2, a3)
     if S.clickTpEnabled or isIgnoredCaller() then return nil end
-    if not far.simCall and (kind == 1 or kind == 3) then far.dbgRay = (far.dbgRay or 0) + 1 end
 
     if kind == 1 and (self == rawWs or self == Svc.Workspace) and typeof(a1) == "Vector3" and typeof(a2) == "Vector3" then
       local myHrp = F.getHRP(S.player)
@@ -1789,41 +1715,21 @@ pcall(function()
       local holdDur = ((os.clock() - far.lastCoordT) <= 0.85 or Svc.UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) and 12.0 or 4.5
 
       if not isClickingNow() then return nil end
-      far.dbgRc = (far.dbgRc or 0) + 1
-      do
-        local ft, fn = "-", 0
-        if typeof(a3) == "RaycastParams" then
-          local okf, fs2 = pcall(function() return a3.FilterType.Name end)
-          if okf then ft = tostring(fs2) end
-          pcall(function() fn = #a3.FilterDescendantsInstances end)
-        end
-        local ri = "nil"
-        if r1 and r1.Instance then ri = r1.Instance.ClassName .. ":" .. r1.Instance.Name .. " d=" .. math.floor((r1.Distance or 0) + 0.5) end
-        far.dbgCalls = far.dbgCalls or {}
-        far.dbgCalls[#far.dbgCalls + 1] = { os.clock(), string.format("R1 argc=%d ft=%s fn=%d dir=%.1f r=%s", argc, ft, fn, a2.Magnitude, ri) }
-        if #far.dbgCalls > 30 then table.remove(far.dbgCalls, 1) end
-      end
-
       if r1 and r1.Instance then
         local _, oc = findCharFromInst(r1.Instance)
         if oc then
-          far.dbgHit = (far.dbgHit or 0) + 1
           local tRoot = getCharRoot(oc)
           local rPos = tRoot and rawGet(tRoot, "Position") or r1.Position
           local bp = upgradeHitPart(oc, r1.Instance)
           local charDist = (myPos and rPos) and (rPos - myPos).Magnitude or 0
-          if charDist <= KEEP_NATIVE then far.dbgHitN = (far.dbgHitN or 0) + 1; return nil end
-          far.dbgHitF = (far.dbgHitF or 0) + 1
-          far.dbgSim = tostring(far.simCall)
+          if charDist <= KEEP_NATIVE then return nil end
           activateSpoof(oc, bp, rPos, holdDur)
-          if not far.simCall then far.dbgOv = (far.dbgOv or 0) + 1 end
           return makeShortRayResult(bp, a2.Unit) or r1
         end
       end
 
       local okR, uDir = isClickOrCamRay(a1, a2)
       if not okR or not uDir then return nil end
-      far.dbgCam = (far.dbgCam or 0) + 1
 
       if argc >= 3 and typeof(a3) == "RaycastParams" then
         local ext = rawCast(a1, uDir * FAR_RAY, a3)
@@ -1836,7 +1742,6 @@ pcall(function()
             if not charFarFromMe(ec) then return nil end
             local usePart = (a3.FilterType == Enum.RaycastFilterType.Include) and ext.Instance or upgradeHitPart(ec, ext.Instance)
             activateSpoof(ec, usePart, ext.Position, holdDur)
-            if not far.simCall then far.dbgOv = (far.dbgOv or 0) + 1 end
             return makeShortRayResult(usePart, uDir) or ext
           end
         end
@@ -1859,7 +1764,6 @@ pcall(function()
             if incHit and incHit.Instance then chosenPart = incHit.Instance end
           end
           activateSpoof(fc, chosenPart, targetWorldPos, holdDur)
-          if not far.simCall then far.dbgOv = (far.dbgOv or 0) + 1 end
           return makeShortRayResult(chosenPart, uDir)
         end
       end
@@ -1882,27 +1786,14 @@ pcall(function()
       local holdDur = ((os.clock() - far.lastCoordT) <= 0.85 or Svc.UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) and 12.0 or 4.5
 
       if not isClickingNow() then return nil end
-      far.dbgRc = (far.dbgRc or 0) + 1
-      do
-        local ri = "nil"
-        if r1 then pcall(function() ri = r1.ClassName .. ":" .. r1.Name end) end
-        far.dbgCalls = far.dbgCalls or {}
-        far.dbgCalls[#far.dbgCalls + 1] = { os.clock(), string.format("R3 dir=%.1f r=%s", a1.Direction.Magnitude, ri) }
-        if #far.dbgCalls > 30 then table.remove(far.dbgCalls, 1) end
-      end
-
       if r1 then
         local _, oc = findCharFromInst(r1)
         if oc then
-          far.dbgHit = (far.dbgHit or 0) + 1
           local tRoot = getCharRoot(oc)
           local rPos = (tRoot and rawGet(tRoot, "Position")) or r2
           local bp = upgradeHitPart(oc, r1)
-          if myPos and rPos and (rPos - myPos).Magnitude <= KEEP_NATIVE then far.dbgHitN = (far.dbgHitN or 0) + 1; return nil end
-          far.dbgHitF = (far.dbgHitF or 0) + 1
-          far.dbgSim = tostring(far.simCall)
+          if myPos and rPos and (rPos - myPos).Magnitude <= KEEP_NATIVE then return nil end
           activateSpoof(oc, bp, rPos, holdDur)
-          if not far.simCall then far.dbgOv = (far.dbgOv or 0) + 1 end
           local closeSp = (myPos and rPos and computeClosePos(myPos, rPos)) or r2
           return bp, closeSp, (r3 or -a1.Direction.Unit), (r4 or bp.Material)
         end
@@ -1910,7 +1801,6 @@ pcall(function()
 
       local okR, uDir = isClickOrCamRay(a1.Origin, a1.Direction)
       if not okR or not uDir then return nil end
-      far.dbgCam = (far.dbgCam or 0) + 1
       local fc, fp, fpos = findTargetAlongRay(a1.Origin, uDir, true)
       if not fc or not fp then fc, fp, fpos = getCursorFarTargetCached() end
       if fc and fp then
@@ -1922,7 +1812,6 @@ pcall(function()
             return nil
           end
           activateSpoof(fc, fp, targetWorldPos, holdDur)
-          if not far.simCall then far.dbgOv = (far.dbgOv or 0) + 1 end
           local tRoot = getCharRoot(fc)
           local rPos = (tRoot and rawGet(tRoot, "Position")) or targetWorldPos
           local closeSp = (myPos and rPos and computeClosePos(myPos, rPos)) or targetWorldPos
@@ -1979,47 +1868,6 @@ pcall(function()
           end
         end
         return origRay
-      end
-      if k == 8 or k == 9 then
-        local res = oldNc(self, ...)
-        if not f.simCall then
-          f.dbgWs = (f.dbgWs or 0) + 1
-          if (os.clock() - f.lastCoordT) <= 0.9 then f.dbgWsC = (f.dbgWsC or 0) + 1 end
-        end
-        return res
-      elseif k >= 10 and k < 20 then
-        if not f.simCall then
-          f.dbgSp = (f.dbgSp or 0) + 1
-          if (os.clock() - f.lastCoordT) <= 0.9 then f.dbgSpC = (f.dbgSpC or 0) + 1 end
-        end
-        return oldNc(self, ...)
-      elseif k == 20 or k == 21 then
-        if not f.simCall then
-          local nm, path = "?", "?"
-          pcall(function()
-            nm = tostring(self.Name)
-            local par = self.Parent
-            path = (par and par:IsA("PlayerGui")) and "PlayerGui" or ((par and tostring(par.Name)) or "?")
-          end)
-          local argc = select("#", ...)
-          local parts = {}
-          for i = 1, math.min(argc, 4) do
-            local v = select(i, ...)
-            local ok, sv = pcall(function(x)
-              local t = typeof(x)
-              if t == "Instance" then return x.ClassName .. ":" .. x.Name end
-              if t == "string" then return x end
-              return tostring(x)
-            end, v)
-            local sv2 = ok and tostring(sv) or "?"
-            if #sv2 > 30 then sv2 = sv2:sub(1, 30) .. "~" end
-            parts[#parts + 1] = sv2
-          end
-          f.dbgFires = f.dbgFires or {}
-          f.dbgFires[#f.dbgFires + 1] = { os.clock(), (k == 20 and "F " or "I ") .. nm .. "@" .. path .. "(" .. table.concat(parts, ",") .. ")" }
-          if #f.dbgFires > 40 then table.remove(f.dbgFires, 1) end
-        end
-        return oldNc(self, ...)
       end
       local postFn = ncCtl.post
       if not postFn then return oldNc(self, ...) end
