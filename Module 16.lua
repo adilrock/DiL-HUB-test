@@ -287,6 +287,7 @@ local st = {
 
 local FAR_LABEL = "🖱️ Far Click"
 local FAR_DIST, FAR_RAY, FAR_CLOSE = 100000, 12000, 4.2
+local KEEP_NATIVE = 32
 
 local far = {
   inIdx = false, inNc = false, simCall = false, bootToken = 0, rawIdx = nil,
@@ -399,7 +400,7 @@ end
 
 local function computeClosePos(myPos, rootPos)
   local diff = rootPos - myPos
-  if diff.Magnitude <= 9 then return nil end
+  if diff.Magnitude <= KEEP_NATIVE then return nil end
   return myPos + (diff.Unit * FAR_CLOSE)
 end
 
@@ -416,7 +417,7 @@ local function activateSpoof(chr, hitPart, hitPos, holdSec)
   local myPos = myHrp and rawGet(myHrp, "Position") or nil
   local bp = upgradeHitPart(chr, hitPart) or tRoot
   if not rPos or not myPos then return end
-  if (rPos - myPos).Magnitude <= 9 then
+  if (rPos - myPos).Magnitude <= KEEP_NATIVE then
     if far.activeChr == chr then clearFarSpoof() end
     return
   end
@@ -1298,6 +1299,7 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
   local realCharDist = (myPos and rPos) and (rPos - myPos).Magnitude or FAR_RAY
   local cam = Svc.Workspace.CurrentCamera or S.camera
   local camDist = (cam and rPos) and (rPos - cam.CFrame.Position).Magnitude or FAR_RAY
+  if not pierced and realCharDist <= KEEP_NATIVE then return end
 
   local cds, seen = {}, {}
   local function push(cd)
@@ -1321,7 +1323,7 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
       for i = 1, #cds do
         local cd = cds[i]
         local origMax = st.cds[cd] or 32
-        local needForce = pierced or (realCharDist > origMax) or (isTouchTap and realCharDist > 9)
+        local needForce = pierced or (realCharDist > origMax) or (isTouchTap and realCharDist > KEEP_NATIVE)
         local beforeTick = tapStartT - 0.02
         if cd and cd.Parent ~= nil and (st.cdTick[cd] or 0) < beforeTick and needForce then
           pcall(fireSignalWithSpoof, cd.MouseHoverEnter, S.player)
@@ -1339,7 +1341,7 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
     return
   end
 
-  if (pierced or (isTouchTap and realCharDist > 10) or (realCharDist > 9 and camDist > 18)) and tryFireOverlayBillboardBtn(chr) then
+  if (pierced or (isTouchTap and realCharDist > KEEP_NATIVE) or (realCharDist > KEEP_NATIVE and camDist > 18)) and tryFireOverlayBillboardBtn(chr) then
     return
   end
 
@@ -1364,7 +1366,7 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
     return
   end
 
-  if isTouchTap and realCharDist > 9 then
+  if isTouchTap and realCharDist > KEEP_NATIVE then
     task.delay(0.04, function()
       if Hub.Alive ~= false and S.farClickEnabled then
         activateSpoof(chr, hitPart, rPos, 12.0)
@@ -1552,7 +1554,7 @@ pcall(function()
         local tRoot = getCharRoot(oc)
         local rPos = tRoot and oldIdx(tRoot, "Position") or nil
         local bp = upgradeHitPart(oc, origTgt)
-        if myPos and rPos and (rPos - myPos).Magnitude <= 9 then
+        if myPos and rPos and (rPos - myPos).Magnitude <= KEEP_NATIVE then
           return nil
         end
         activateSpoof(oc, bp, rPos, 6.0)
@@ -1583,6 +1585,7 @@ pcall(function()
     end
     local tRoot = getCharRoot(fc)
     local rPos = (tRoot and oldIdx(tRoot, "Position")) or fpos
+    if myPos and rPos and (rPos - myPos).Magnitude <= KEEP_NATIVE then return nil end
     activateSpoof(fc, fp, rPos, 6.0)
     if k == 1 then return fp end
     if k == 5 then
@@ -1668,7 +1671,7 @@ pcall(function()
     local tRoot = getCharRoot(chr)
     local rPos = tRoot and rawGet(tRoot, "Position") or nil
     if not myPos or not rPos then return false end
-    return (rPos - myPos).Magnitude > 9
+    return (rPos - myPos).Magnitude > KEEP_NATIVE
   end
 
   ncCtl.post = function(kind, self, r1, r2, r3, r4, argc, a1, a2, a3)
@@ -1688,7 +1691,7 @@ pcall(function()
           local rPos = tRoot and rawGet(tRoot, "Position") or r1.Position
           local bp = upgradeHitPart(oc, r1.Instance)
           local charDist = (myPos and rPos) and (rPos - myPos).Magnitude or 0
-          if charDist <= 9 then return nil end
+          if charDist <= KEEP_NATIVE then return nil end
           activateSpoof(oc, bp, rPos, holdDur)
           return makeShortRayResult(bp, a2.Unit) or r1
         end
@@ -1734,7 +1737,7 @@ pcall(function()
       end
 
     elseif kind == 2 and (self == rawLP or self == S.player) and typeof(a1) == "Vector3" then
-      if type(r1) == "number" and r1 > 9 and far.activeChr and os.clock() <= far.spoofExp and isClickingNow() and charFarFromMe(far.activeChr) then
+      if type(r1) == "number" and r1 > KEEP_NATIVE and far.activeChr and os.clock() <= far.spoofExp and isClickingNow() and charFarFromMe(far.activeChr) then
         local tRoot = getCharRoot(far.activeChr)
         local rPos = (tRoot and rawGet(tRoot, "Position")) or far.activeRealPos
         local myHrp = F.getHRP(S.player)
@@ -1758,7 +1761,7 @@ pcall(function()
           local tRoot = getCharRoot(oc)
           local rPos = (tRoot and rawGet(tRoot, "Position")) or r2
           local bp = upgradeHitPart(oc, r1)
-          if myPos and rPos and (rPos - myPos).Magnitude <= 9 then return nil end
+          if myPos and rPos and (rPos - myPos).Magnitude <= KEEP_NATIVE then return nil end
           activateSpoof(oc, bp, rPos, holdDur)
           local closeSp = (myPos and rPos and computeClosePos(myPos, rPos)) or r2
           return bp, closeSp, (r3 or -a1.Direction.Unit), (r4 or bp.Material)
