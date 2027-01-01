@@ -299,7 +299,8 @@ local far = {
   lastCoord = nil, lastCoordVp = false, lastCoordT = 0,
   liveRayCoord = nil, liveRayVp = false, liveRayT = 0,
   cacheT = 0, cacheX = -9999, cacheY = -9999, cacheVp = false,
-  cacheChr = nil, cachePart = nil, cachePos = nil
+  cacheChr = nil, cachePart = nil, cachePos = nil,
+  spoofRay = wmap()
 }
 far.incP.FilterType, far.incP.IgnoreWater = Enum.RaycastFilterType.Include, true
 far.oneP.FilterType, far.oneP.IgnoreWater = Enum.RaycastFilterType.Include, true
@@ -406,6 +407,7 @@ end
 
 local function clearFarSpoof()
   table.clear(far.spoofParts)
+  table.clear(far.spoofRay)
   far.activeChr, far.activePart, far.activeRealPos, far.spoofExp = nil, nil, nil, 0
 end
 
@@ -446,6 +448,7 @@ local function makeShortRayResult(part, dirU)
   if oq == false then pcall(function() part.CanQuery = true end) end
   local syn = rawCast(pPos - (u * 3.2), u * 7.0, far.oneP)
   if oq == false then pcall(function() part.CanQuery = false end) end
+  if syn then far.spoofRay[syn] = part end
   return syn
 end
 
@@ -1334,7 +1337,7 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
       end
       local ext = 0
       if nCD == 0 then ext = #findExternalWeldedCDs(chr) end
-      F.Notify("Far Click Debug", string.format("dist=%d pierce=%s cd=%d ext=%d bb=%d pp=%d", math.floor(realCharDist + 0.5), tostring(pierced), nCD, ext, countOverlayButtons(chr), nPP), 6)
+      F.Notify("Far Click Debug", string.format("dist=%d pierce=%s cd=%d ext=%d bb=%d pp=%d r=%d o=%d m=%d p=%d", math.floor(realCharDist + 0.5), tostring(pierced), nCD, ext, countOverlayButtons(chr), nPP, far.dbgRay or 0, far.dbgOv or 0, far.dbgMouse or 0, far.dbgPart or 0), 6)
     end
   end
 
@@ -1638,6 +1641,7 @@ pcall(function()
     if k == 3 or k == 4 then
       local chr = far.spoofParts[self]
       if not chr then return oldIdx(self, key) end
+      if not far.simCall then far.dbgPart = (far.dbgPart or 0) + 1 end
       local realVal = oldIdx(self, key)
       local prevI, prevN = far.inIdx, far.inNc
       far.inIdx, far.inNc = true, true
@@ -1646,7 +1650,23 @@ pcall(function()
       if ok and rep ~= nil then return rep end
       return realVal
     end
-    if not plrMouse or self ~= plrMouse then return oldIdx(self, key) end
+    if not plrMouse or self ~= plrMouse then
+      if k == 3 and far.spoofRay[self] then
+        local sp = far.spoofRay[self]
+        local chr = far.spoofParts[sp] or far.partChr[sp]
+        if chr and os.clock() <= far.spoofExp then
+          local realVal = oldIdx(self, key)
+          local prevI, prevN = far.inIdx, far.inNc
+          far.inIdx, far.inNc = true, true
+          local ok, rep = pcall(spoofPartVal, oldIdx, k, sp, chr, realVal)
+          far.inIdx, far.inNc = prevI, prevN
+          if ok and rep ~= nil then return rep end
+          return realVal
+        end
+      end
+      return oldIdx(self, key)
+    end
+    if not far.simCall then far.dbgMouse = (far.dbgMouse or 0) + 1 end
     local realVal = oldIdx(self, key)
     local prevI, prevN = far.inIdx, far.inNc
     far.inIdx, far.inNc = true, true
@@ -1713,6 +1733,7 @@ pcall(function()
 
   ncCtl.post = function(kind, self, r1, r2, r3, r4, argc, a1, a2, a3)
     if S.clickTpEnabled or isIgnoredCaller() then return nil end
+    if not far.simCall and (kind == 1 or kind == 3) then far.dbgRay = (far.dbgRay or 0) + 1 end
 
     if kind == 1 and (self == rawWs or self == Svc.Workspace) and typeof(a1) == "Vector3" and typeof(a2) == "Vector3" then
       local myHrp = F.getHRP(S.player)
@@ -1883,7 +1904,10 @@ pcall(function()
         f.inNc, f.inIdx = true, true
         local ok, rep = pcall(postFn, 1, self, origRes, nil, nil, nil, select("#", ...), ...)
         f.inNc, f.inIdx = false, prevI
-        if ok and rep ~= nil then return rep end
+        if ok and rep ~= nil then
+          if not f.simCall then f.dbgOv = (f.dbgOv or 0) + 1 end
+          return rep
+        end
         return origRes
       elseif k == 2 then
         local origDist = oldNc(self, ...)
@@ -1899,7 +1923,10 @@ pcall(function()
         f.inNc, f.inIdx = true, true
         local ok, h1, h2, h3, h4 = pcall(postFn, 3, self, p1, p2, p3, p4, select("#", ...), ...)
         f.inNc, f.inIdx = false, prevI
-        if ok and h1 ~= nil then return h1, h2, h3, h4 end
+        if ok and h1 ~= nil then
+          if not f.simCall then f.dbgOv = (f.dbgOv or 0) + 1 end
+          return h1, h2, h3, h4
+        end
         return p1, p2, p3, p4
       elseif k == 4 then
         local origCF = oldNc(self, ...)
