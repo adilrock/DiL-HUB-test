@@ -1337,7 +1337,7 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
       end
       local ext = 0
       if nCD == 0 then ext = #findExternalWeldedCDs(chr) end
-      F.Notify("Far Click Debug", string.format("dist=%d pierce=%s cd=%d ext=%d bb=%d pp=%d r=%d o=%d m=%d p=%d", math.floor(realCharDist + 0.5), tostring(pierced), nCD, ext, countOverlayButtons(chr), nPP, far.dbgRay or 0, far.dbgOv or 0, far.dbgMouse or 0, far.dbgPart or 0), 6)
+      F.Notify("Far Click Debug", string.format("dist=%d o=%d rc=%d cam=%d hit=%d p=%d wsc=%d spc=%d", math.floor(realCharDist + 0.5), far.dbgOv or 0, far.dbgRc or 0, far.dbgCam or 0, far.dbgHit or 0, far.dbgPart or 0, far.dbgWsC or 0, far.dbgSpC or 0), 6)
     end
   end
 
@@ -1553,7 +1553,13 @@ local NC_KINDS = {
   GetPivot = 4,
   ScreenPointToRay = 5,
   ViewportPointToRay = 6,
-  GetMouseLocation = 7
+  GetMouseLocation = 7,
+  WorldToScreenPoint = 8,
+  WorldToViewportPoint = 9,
+  GetPartBoundsInBox = 10,
+  GetPartBoundsInRadius = 11,
+  GetPartsInPart = 12,
+  GetPartsInRadius = 13
 }
 
 pcall(function()
@@ -1741,10 +1747,12 @@ pcall(function()
       local holdDur = ((os.clock() - far.lastCoordT) <= 0.85 or Svc.UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) and 12.0 or 4.5
 
       if not isClickingNow() then return nil end
+      far.dbgRc = (far.dbgRc or 0) + 1
 
       if r1 and r1.Instance then
         local _, oc = findCharFromInst(r1.Instance)
         if oc then
+          far.dbgHit = (far.dbgHit or 0) + 1
           local tRoot = getCharRoot(oc)
           local rPos = tRoot and rawGet(tRoot, "Position") or r1.Position
           local bp = upgradeHitPart(oc, r1.Instance)
@@ -1757,6 +1765,7 @@ pcall(function()
 
       local okR, uDir = isClickOrCamRay(a1, a2)
       if not okR or not uDir then return nil end
+      far.dbgCam = (far.dbgCam or 0) + 1
 
       if argc >= 3 and typeof(a3) == "RaycastParams" then
         local ext = rawCast(a1, uDir * FAR_RAY, a3)
@@ -1812,10 +1821,12 @@ pcall(function()
       local holdDur = ((os.clock() - far.lastCoordT) <= 0.85 or Svc.UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) and 12.0 or 4.5
 
       if not isClickingNow() then return nil end
+      far.dbgRc = (far.dbgRc or 0) + 1
 
       if r1 then
         local _, oc = findCharFromInst(r1)
         if oc then
+          far.dbgHit = (far.dbgHit or 0) + 1
           local tRoot = getCharRoot(oc)
           local rPos = (tRoot and rawGet(tRoot, "Position")) or r2
           local bp = upgradeHitPart(oc, r1)
@@ -1828,6 +1839,7 @@ pcall(function()
 
       local okR, uDir = isClickOrCamRay(a1.Origin, a1.Direction)
       if not okR or not uDir then return nil end
+      far.dbgCam = (far.dbgCam or 0) + 1
       local fc, fp, fpos = findTargetAlongRay(a1.Origin, uDir, true)
       if not fc or not fp then fc, fp, fpos = getCursorFarTargetCached() end
       if fc and fp then
@@ -1895,6 +1907,20 @@ pcall(function()
           end
         end
         return origRay
+      end
+      if k == 8 or k == 9 then
+        local res = oldNc(self, ...)
+        if not f.simCall then
+          f.dbgWs = (f.dbgWs or 0) + 1
+          if (os.clock() - f.lastCoordT) <= 0.9 then f.dbgWsC = (f.dbgWsC or 0) + 1 end
+        end
+        return res
+      elseif k >= 10 then
+        if not f.simCall then
+          f.dbgSp = (f.dbgSp or 0) + 1
+          if (os.clock() - f.lastCoordT) <= 0.9 then f.dbgSpC = (f.dbgSpC or 0) + 1 end
+        end
+        return oldNc(self, ...)
       end
       local postFn = ncCtl.post
       if not postFn then return oldNc(self, ...) end
