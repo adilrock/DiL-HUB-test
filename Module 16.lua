@@ -1779,6 +1779,7 @@ pcall(function()
           far.dbgHitF = (far.dbgHitF or 0) + 1
           far.dbgSim = tostring(far.simCall)
           activateSpoof(oc, bp, rPos, holdDur)
+          if not far.simCall then far.dbgOv = (far.dbgOv or 0) + 1 end
           return makeShortRayResult(bp, a2.Unit) or r1
         end
       end
@@ -1798,6 +1799,7 @@ pcall(function()
             if not charFarFromMe(ec) then return nil end
             local usePart = (a3.FilterType == Enum.RaycastFilterType.Include) and ext.Instance or upgradeHitPart(ec, ext.Instance)
             activateSpoof(ec, usePart, ext.Position, holdDur)
+            if not far.simCall then far.dbgOv = (far.dbgOv or 0) + 1 end
             return makeShortRayResult(usePart, uDir) or ext
           end
         end
@@ -1819,6 +1821,7 @@ pcall(function()
             if incHit and incHit.Instance then chosenPart = incHit.Instance end
           end
           activateSpoof(fc, chosenPart, targetWorldPos, holdDur)
+          if not far.simCall then far.dbgOv = (far.dbgOv or 0) + 1 end
           return makeShortRayResult(chosenPart, uDir)
         end
       end
@@ -1854,6 +1857,7 @@ pcall(function()
           far.dbgHitF = (far.dbgHitF or 0) + 1
           far.dbgSim = tostring(far.simCall)
           activateSpoof(oc, bp, rPos, holdDur)
+          if not far.simCall then far.dbgOv = (far.dbgOv or 0) + 1 end
           local closeSp = (myPos and rPos and computeClosePos(myPos, rPos)) or r2
           return bp, closeSp, (r3 or -a1.Direction.Unit), (r4 or bp.Material)
         end
@@ -1873,6 +1877,7 @@ pcall(function()
             return nil
           end
           activateSpoof(fc, fp, targetWorldPos, holdDur)
+          if not far.simCall then far.dbgOv = (far.dbgOv or 0) + 1 end
           local tRoot = getCharRoot(fc)
           local rPos = (tRoot and rawGet(tRoot, "Position")) or targetWorldPos
           local closeSp = (myPos and rPos and computeClosePos(myPos, rPos)) or targetWorldPos
@@ -1979,11 +1984,7 @@ pcall(function()
         f.inNc, f.inIdx = true, true
         local ok, rep = pcall(postFn, 1, self, origRes, nil, nil, nil, select("#", ...), ...)
         f.inNc, f.inIdx = false, prevI
-        if not ok then f.dbgErr = tostring(rep) end
-        if ok and rep ~= nil then
-          if not f.simCall then f.dbgOv = (f.dbgOv or 0) + 1 end
-          return rep
-        end
+        if ok and rep ~= nil then return rep end
         return origRes
       elseif k == 2 then
         local origDist = oldNc(self, ...)
@@ -1999,11 +2000,7 @@ pcall(function()
         f.inNc, f.inIdx = true, true
         local ok, h1, h2, h3, h4 = pcall(postFn, 3, self, p1, p2, p3, p4, select("#", ...), ...)
         f.inNc, f.inIdx = false, prevI
-        if not ok then f.dbgErr = tostring(h1) end
-        if ok and h1 ~= nil then
-          if not f.simCall then f.dbgOv = (f.dbgOv or 0) + 1 end
-          return h1, h2, h3, h4
-        end
+        if ok and h1 ~= nil then return h1, h2, h3, h4 end
         return p1, p2, p3, p4
       elseif k == 4 then
         local origCF = oldNc(self, ...)
