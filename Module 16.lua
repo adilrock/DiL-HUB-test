@@ -1346,8 +1346,10 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
         for _, rec in ipairs(far.dbgFires or {}) do
           if rec[1] >= (nowT - 0.2) then fires[#fires + 1] = rec[2] end
         end
-        local dbgText = string.format("dist=%d o=%d rc=%d cam=%d hit=%d hf=%d hn=%d p=%d wsc=%d spc=%d fs=%d", distR, (far.dbgOv or 0) - bO, (far.dbgRc or 0) - bRc, (far.dbgCam or 0) - bCam, (far.dbgHit or 0) - bHit, (far.dbgHitF or 0) - bHf, (far.dbgHitN or 0) - bHn, (far.dbgPart or 0) - bP, (far.dbgWsC or 0) - bWs, (far.dbgSpC or 0) - bSp, #fires)
+        local dbgText = string.format("dist=%d o=%d rc=%d cam=%d hit=%d hf=%d hn=%d p=%d wsc=%d spc=%d fs=%d to=%d", distR, (far.dbgOv or 0) - bO, (far.dbgRc or 0) - bRc, (far.dbgCam or 0) - bCam, (far.dbgHit or 0) - bHit, (far.dbgHitF or 0) - bHf, (far.dbgHitN or 0) - bHn, (far.dbgPart or 0) - bP, (far.dbgWsC or 0) - bWs, (far.dbgSpC or 0) - bSp, #fires, far.dbgOv or 0)
         local fullText = dbgText
+        if far.dbgSim then fullText = fullText .. "\nsim=" .. tostring(far.dbgSim) end
+        if far.dbgErr then fullText = fullText .. "\nerr=" .. tostring(far.dbgErr) end
         if #fires > 0 then fullText = fullText .. "\n" .. table.concat(fires, "\n") end
         if copyClip then pcall(copyClip, fullText) end
         pcall(print, "[FarClick Debug] " .. fullText)
@@ -1775,6 +1777,7 @@ pcall(function()
           local charDist = (myPos and rPos) and (rPos - myPos).Magnitude or 0
           if charDist <= KEEP_NATIVE then far.dbgHitN = (far.dbgHitN or 0) + 1; return nil end
           far.dbgHitF = (far.dbgHitF or 0) + 1
+          far.dbgSim = tostring(far.simCall)
           activateSpoof(oc, bp, rPos, holdDur)
           return makeShortRayResult(bp, a2.Unit) or r1
         end
@@ -1849,6 +1852,7 @@ pcall(function()
           local bp = upgradeHitPart(oc, r1)
           if myPos and rPos and (rPos - myPos).Magnitude <= KEEP_NATIVE then far.dbgHitN = (far.dbgHitN or 0) + 1; return nil end
           far.dbgHitF = (far.dbgHitF or 0) + 1
+          far.dbgSim = tostring(far.simCall)
           activateSpoof(oc, bp, rPos, holdDur)
           local closeSp = (myPos and rPos and computeClosePos(myPos, rPos)) or r2
           return bp, closeSp, (r3 or -a1.Direction.Unit), (r4 or bp.Material)
@@ -1975,6 +1979,7 @@ pcall(function()
         f.inNc, f.inIdx = true, true
         local ok, rep = pcall(postFn, 1, self, origRes, nil, nil, nil, select("#", ...), ...)
         f.inNc, f.inIdx = false, prevI
+        if not ok then f.dbgErr = tostring(rep) end
         if ok and rep ~= nil then
           if not f.simCall then f.dbgOv = (f.dbgOv or 0) + 1 end
           return rep
@@ -1994,6 +1999,7 @@ pcall(function()
         f.inNc, f.inIdx = true, true
         local ok, h1, h2, h3, h4 = pcall(postFn, 3, self, p1, p2, p3, p4, select("#", ...), ...)
         f.inNc, f.inIdx = false, prevI
+        if not ok then f.dbgErr = tostring(h1) end
         if ok and h1 ~= nil then
           if not f.simCall then f.dbgOv = (f.dbgOv or 0) + 1 end
           return h1, h2, h3, h4
