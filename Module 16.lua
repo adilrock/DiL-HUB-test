@@ -1321,7 +1321,7 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
       for i = 1, #cds do
         local cd = cds[i]
         local origMax = st.cds[cd] or 32
-        local needForce = pierced or isTouchTap or (realCharDist > origMax) or (camDist > 20)
+        local needForce = pierced or (realCharDist > origMax) or (isTouchTap and realCharDist > 9)
         local beforeTick = tapStartT - 0.02
         if cd and cd.Parent ~= nil and (st.cdTick[cd] or 0) < beforeTick and needForce then
           pcall(fireSignalWithSpoof, cd.MouseHoverEnter, S.player)
@@ -1339,7 +1339,7 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
     return
   end
 
-  if (camDist > 18 or (isTouchTap and realCharDist > 10)) and tryFireOverlayBillboardBtn(chr) then
+  if (pierced or (isTouchTap and realCharDist > 10) or (realCharDist > 9 and camDist > 18)) and tryFireOverlayBillboardBtn(chr) then
     return
   end
 
@@ -1553,7 +1553,6 @@ pcall(function()
         local rPos = tRoot and oldIdx(tRoot, "Position") or nil
         local bp = upgradeHitPart(oc, origTgt)
         if myPos and rPos and (rPos - myPos).Magnitude <= 9 then
-          if k == 1 and bp ~= origTgt then return bp end
           return nil
         end
         activateSpoof(oc, bp, rPos, 6.0)
@@ -1678,7 +1677,7 @@ pcall(function()
           local rPos = tRoot and rawGet(tRoot, "Position") or r1.Position
           local bp = upgradeHitPart(oc, r1.Instance)
           local charDist = (myPos and rPos) and (rPos - myPos).Magnitude or 0
-          if charDist <= 9 and r1.Distance <= 20 and bp == r1.Instance then return nil end
+          if charDist <= 9 and r1.Distance <= 20 then return nil end
           activateSpoof(oc, bp, rPos, holdDur)
           return makeShortRayResult(bp, a2.Unit) or r1
         end
@@ -1744,7 +1743,7 @@ pcall(function()
           local tRoot = getCharRoot(oc)
           local rPos = (tRoot and rawGet(tRoot, "Position")) or r2
           local bp = upgradeHitPart(oc, r1)
-          if myPos and rPos and (rPos - myPos).Magnitude <= 9 and bp == r1 then return nil end
+          if myPos and rPos and (rPos - myPos).Magnitude <= 9 then return nil end
           activateSpoof(oc, bp, rPos, holdDur)
           local closeSp = (myPos and rPos and computeClosePos(myPos, rPos)) or r2
           return bp, closeSp, (r3 or -a1.Direction.Unit), (r4 or bp.Material)
