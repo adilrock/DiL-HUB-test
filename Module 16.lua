@@ -1337,7 +1337,7 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
       end
       local ext = 0
       if nCD == 0 then ext = #findExternalWeldedCDs(chr) end
-      F.Notify("Far Click Debug", string.format("dist=%d o=%d rc=%d cam=%d hit=%d p=%d wsc=%d spc=%d", math.floor(realCharDist + 0.5), far.dbgOv or 0, far.dbgRc or 0, far.dbgCam or 0, far.dbgHit or 0, far.dbgPart or 0, far.dbgWsC or 0, far.dbgSpC or 0), 6)
+      F.Notify("Far Click Debug", string.format("dist=%d o=%d rc=%d cam=%d hit=%d hf=%d hn=%d p=%d wsc=%d spc=%d", math.floor(realCharDist + 0.5), far.dbgOv or 0, far.dbgRc or 0, far.dbgCam or 0, far.dbgHit or 0, far.dbgHitF or 0, far.dbgHitN or 0, far.dbgPart or 0, far.dbgWsC or 0, far.dbgSpC or 0), 6)
     end
   end
 
@@ -1757,7 +1757,8 @@ pcall(function()
           local rPos = tRoot and rawGet(tRoot, "Position") or r1.Position
           local bp = upgradeHitPart(oc, r1.Instance)
           local charDist = (myPos and rPos) and (rPos - myPos).Magnitude or 0
-          if charDist <= KEEP_NATIVE then return nil end
+          if charDist <= KEEP_NATIVE then far.dbgHitN = (far.dbgHitN or 0) + 1; return nil end
+          far.dbgHitF = (far.dbgHitF or 0) + 1
           activateSpoof(oc, bp, rPos, holdDur)
           return makeShortRayResult(bp, a2.Unit) or r1
         end
@@ -1830,7 +1831,8 @@ pcall(function()
           local tRoot = getCharRoot(oc)
           local rPos = (tRoot and rawGet(tRoot, "Position")) or r2
           local bp = upgradeHitPart(oc, r1)
-          if myPos and rPos and (rPos - myPos).Magnitude <= KEEP_NATIVE then return nil end
+          if myPos and rPos and (rPos - myPos).Magnitude <= KEEP_NATIVE then far.dbgHitN = (far.dbgHitN or 0) + 1; return nil end
+          far.dbgHitF = (far.dbgHitF or 0) + 1
           activateSpoof(oc, bp, rPos, holdDur)
           local closeSp = (myPos and rPos and computeClosePos(myPos, rPos)) or r2
           return bp, closeSp, (r3 or -a1.Direction.Unit), (r4 or bp.Material)
