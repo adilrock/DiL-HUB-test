@@ -1339,17 +1339,22 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
       local ext = 0
       if nCD == 0 then ext = #findExternalWeldedCDs(chr) end
       local bO, bRc, bCam, bHit, bHf, bHn, bP, bWs, bSp = far.dbgOv or 0, far.dbgRc or 0, far.dbgCam or 0, far.dbgHit or 0, far.dbgHitF or 0, far.dbgHitN or 0, far.dbgPart or 0, far.dbgWsC or 0, far.dbgSpC or 0
+      local bPP, bPC, bRS = far.dbgPartPos or 0, far.dbgPartCf or 0, far.dbgRayS or 0
       local distR = math.floor(realCharDist + 0.5)
       task.delay(1.0, function()
         if Hub.Alive == false then return end
-        local fires = {}
+        local fires, calls = {}, {}
         for _, rec in ipairs(far.dbgFires or {}) do
           if rec[1] >= (nowT - 0.2) then fires[#fires + 1] = rec[2] end
         end
-        local dbgText = string.format("dist=%d o=%d rc=%d cam=%d hit=%d hf=%d hn=%d p=%d wsc=%d spc=%d fs=%d to=%d", distR, (far.dbgOv or 0) - bO, (far.dbgRc or 0) - bRc, (far.dbgCam or 0) - bCam, (far.dbgHit or 0) - bHit, (far.dbgHitF or 0) - bHf, (far.dbgHitN or 0) - bHn, (far.dbgPart or 0) - bP, (far.dbgWsC or 0) - bWs, (far.dbgSpC or 0) - bSp, #fires, far.dbgOv or 0)
+        for _, rec in ipairs(far.dbgCalls or {}) do
+          if rec[1] >= (nowT - 0.2) then calls[#calls + 1] = rec[2] end
+        end
+        local dbgText = string.format("dist=%d o=%d rc=%d cam=%d hit=%d hf=%d hn=%d p=%d pp=%d pc=%d rs=%d wsc=%d spc=%d fs=%d to=%d", distR, (far.dbgOv or 0) - bO, (far.dbgRc or 0) - bRc, (far.dbgCam or 0) - bCam, (far.dbgHit or 0) - bHit, (far.dbgHitF or 0) - bHf, (far.dbgHitN or 0) - bHn, (far.dbgPart or 0) - bP, (far.dbgPartPos or 0) - bPP, (far.dbgPartCf or 0) - bPC, (far.dbgRayS or 0) - bRS, (far.dbgWsC or 0) - bWs, (far.dbgSpC or 0) - bSp, #fires, far.dbgOv or 0)
         local fullText = dbgText
         if far.dbgSim then fullText = fullText .. "\nsim=" .. tostring(far.dbgSim) end
         if far.dbgErr then fullText = fullText .. "\nerr=" .. tostring(far.dbgErr) end
+        if #calls > 0 then fullText = fullText .. "\n" .. table.concat(calls, "\n") end
         if #fires > 0 then fullText = fullText .. "\n" .. table.concat(fires, "\n") end
         if copyClip then pcall(copyClip, fullText) end
         pcall(print, "[FarClick Debug] " .. fullText)
@@ -1665,7 +1670,10 @@ pcall(function()
     if k == 3 or k == 4 then
       local chr = far.spoofParts[self]
       if not chr then return oldIdx(self, key) end
-      if not far.simCall then far.dbgPart = (far.dbgPart or 0) + 1 end
+      if not far.simCall then
+        far.dbgPart = (far.dbgPart or 0) + 1
+        if k == 3 then far.dbgPartPos = (far.dbgPartPos or 0) + 1 else far.dbgPartCf = (far.dbgPartCf or 0) + 1 end
+      end
       local realVal = oldIdx(self, key)
       local prevI, prevN = far.inIdx, far.inNc
       far.inIdx, far.inNc = true, true
@@ -1679,6 +1687,7 @@ pcall(function()
         local sp = far.spoofRay[self]
         local chr = far.spoofParts[sp] or far.partChr[sp]
         if chr and os.clock() <= far.spoofExp then
+          if not far.simCall then far.dbgRayS = (far.dbgRayS or 0) + 1 end
           local realVal = oldIdx(self, key)
           local prevI, prevN = far.inIdx, far.inNc
           far.inIdx, far.inNc = true, true
@@ -1766,6 +1775,19 @@ pcall(function()
 
       if not isClickingNow() then return nil end
       far.dbgRc = (far.dbgRc or 0) + 1
+      do
+        local ft, fn = "-", 0
+        if typeof(a3) == "RaycastParams" then
+          local okf, fs2 = pcall(function() return a3.FilterType.Name end)
+          if okf then ft = tostring(fs2) end
+          pcall(function() fn = #a3.FilterDescendantsInstances end)
+        end
+        local ri = "nil"
+        if r1 and r1.Instance then ri = r1.Instance.ClassName .. ":" .. r1.Instance.Name .. " d=" .. math.floor((r1.Distance or 0) + 0.5) end
+        far.dbgCalls = far.dbgCalls or {}
+        far.dbgCalls[#far.dbgCalls + 1] = { os.clock(), string.format("R1 argc=%d ft=%s fn=%d dir=%.1f r=%s", argc, ft, fn, a2.Magnitude, ri) }
+        if #far.dbgCalls > 30 then table.remove(far.dbgCalls, 1) end
+      end
 
       if r1 and r1.Instance then
         local _, oc = findCharFromInst(r1.Instance)
@@ -1845,6 +1867,13 @@ pcall(function()
 
       if not isClickingNow() then return nil end
       far.dbgRc = (far.dbgRc or 0) + 1
+      do
+        local ri = "nil"
+        if r1 then pcall(function() ri = r1.ClassName .. ":" .. r1.Name end) end
+        far.dbgCalls = far.dbgCalls or {}
+        far.dbgCalls[#far.dbgCalls + 1] = { os.clock(), string.format("R3 dir=%.1f r=%s", a1.Direction.Magnitude, ri) }
+        if #far.dbgCalls > 30 then table.remove(far.dbgCalls, 1) end
+      end
 
       if r1 then
         local _, oc = findCharFromInst(r1)
