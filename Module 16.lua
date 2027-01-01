@@ -1338,17 +1338,21 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
       end
       local ext = 0
       if nCD == 0 then ext = #findExternalWeldedCDs(chr) end
-      local fires = {}
-      local cutoff = nowT - 7
-      for _, rec in ipairs(far.dbgFires or {}) do
-        if rec[1] >= cutoff then fires[#fires + 1] = rec[2] end
-      end
-      local dbgText = string.format("dist=%d o=%d rc=%d cam=%d hit=%d hf=%d hn=%d p=%d wsc=%d spc=%d fs=%d", math.floor(realCharDist + 0.5), far.dbgOv or 0, far.dbgRc or 0, far.dbgCam or 0, far.dbgHit or 0, far.dbgHitF or 0, far.dbgHitN or 0, far.dbgPart or 0, far.dbgWsC or 0, far.dbgSpC or 0, #fires)
-      local fullText = dbgText
-      if #fires > 0 then fullText = fullText .. "\n" .. table.concat(fires, "\n") end
-      if copyClip then pcall(copyClip, fullText) end
-      pcall(print, "[FarClick Debug] " .. fullText)
-      F.Notify("Far Click Debug (copied)", dbgText, 6)
+      local bO, bRc, bCam, bHit, bHf, bHn, bP, bWs, bSp = far.dbgOv or 0, far.dbgRc or 0, far.dbgCam or 0, far.dbgHit or 0, far.dbgHitF or 0, far.dbgHitN or 0, far.dbgPart or 0, far.dbgWsC or 0, far.dbgSpC or 0
+      local distR = math.floor(realCharDist + 0.5)
+      task.delay(1.0, function()
+        if Hub.Alive == false then return end
+        local fires = {}
+        for _, rec in ipairs(far.dbgFires or {}) do
+          if rec[1] >= (nowT - 0.2) then fires[#fires + 1] = rec[2] end
+        end
+        local dbgText = string.format("dist=%d o=%d rc=%d cam=%d hit=%d hf=%d hn=%d p=%d wsc=%d spc=%d fs=%d", distR, (far.dbgOv or 0) - bO, (far.dbgRc or 0) - bRc, (far.dbgCam or 0) - bCam, (far.dbgHit or 0) - bHit, (far.dbgHitF or 0) - bHf, (far.dbgHitN or 0) - bHn, (far.dbgPart or 0) - bP, (far.dbgWsC or 0) - bWs, (far.dbgSpC or 0) - bSp, #fires)
+        local fullText = dbgText
+        if #fires > 0 then fullText = fullText .. "\n" .. table.concat(fires, "\n") end
+        if copyClip then pcall(copyClip, fullText) end
+        pcall(print, "[FarClick Debug] " .. fullText)
+        F.Notify("Far Click Debug (copied)", dbgText, 6)
+      end)
     end
   end
 
