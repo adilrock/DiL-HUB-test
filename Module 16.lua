@@ -1754,6 +1754,21 @@ pcall(function()
     return ((os.clock() - far.lastCoordT) <= 0.9) or Svc.UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
   end
 
+  local function paramsExcludeChar(a3, chr)
+    if not chr or typeof(a3) ~= "RaycastParams" then return false end
+    if a3.FilterType ~= Enum.RaycastFilterType.Exclude then return false end
+    local ok, list = pcall(function() return a3.FilterDescendantsInstances end)
+    if not ok or type(list) ~= "table" then return false end
+    for i = 1, #list do
+      local it = list[i]
+      if it then
+        local ok1, rel = pcall(function() return it == chr or it:IsDescendantOf(chr) or chr:IsDescendantOf(it) end)
+        if ok1 and rel then return true end
+      end
+    end
+    return false
+  end
+
   local function charFarFromMe(chr)
     if not chr then return false end
     local myHrp = F.getHRP(S.player)
@@ -1831,6 +1846,7 @@ pcall(function()
       if not fc or not fp then fc, fp, fpos = getCursorFarTargetCached() end
       if fc and fp then
         if not charFarFromMe(fc) then return nil end
+        if paramsExcludeChar(a3, fc) then return nil end
         local targetWorldPos = fpos or rawGet(fp, "Position")
         if targetWorldPos then
           local tDist = (targetWorldPos - a1).Magnitude
