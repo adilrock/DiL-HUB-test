@@ -365,11 +365,8 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
             boxStroke.Color = THEME.PRIMARY
             boxStroke.Thickness = 1.6
         end
-        if usingProxyVisual then
-            tb.PlaceholderText = ""
-        end
         updateCaretPosition()
-        caret.Visible = true
+        caret.Visible = usingProxyVisual
         task.spawn(function()
             local elapsed = 0
             local blinkOn = true
@@ -387,7 +384,7 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
                 if elapsed >= 0.48 then
                     elapsed = 0
                     blinkOn = not blinkOn
-                    if caret and caret.Parent then caret.Visible = blinkOn end
+                    if usingProxyVisual and caret and caret.Parent then caret.Visible = blinkOn end
                 end
             end
         end)
@@ -402,7 +399,7 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
         end
         if hasActiveFocus then
             updateCaretPosition()
-            if caret and caret.Parent then caret.Visible = true end
+            if usingProxyVisual and caret and caret.Parent then caret.Visible = true end
         end
     end)
 
@@ -440,55 +437,64 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
             proxySyncing = false
         end
 
-        if not nativeFocusUnsupported then
-            local okNative = false
+        -- Try the hidden proxy textbox first. A natively focused TextBox draws
+        -- its own caret, so the custom caret would blink twice.
+        clickBtn.Visible = true
+        local pBox = ensureProxyTextBox(proxyForcePlayerGui)
+        if pBox then
+            proxySyncing = true
+            pBox.Text = tb.Text or ""
+            proxySyncing = false
+
+            proxyActiveTb = tb
+            proxyLeaveCb = leaveVisualFocus
+            enterVisualFocus(true)
+
+            local okProxy = false
             pcall(function()
-                tb:CaptureFocus()
-                okNative = (tb:IsFocused() == true) and (Svc.UIS:GetFocusedTextBox() == tb)
+                pBox:CaptureFocus()
+                pBox.CursorPosition = #pBox.Text + 1
+                okProxy = (pBox:IsFocused() == true) and (Svc.UIS:GetFocusedTextBox() == pBox)
             end)
-            if okNative then
-                pcall(function() tb.CursorPosition = #tb.Text + 1 end)
-                enterVisualFocus(false)
+
+            if not okProxy and not proxyForcePlayerGui then
+                proxyForcePlayerGui = true
+                pBox = ensureProxyTextBox(true)
+                if pBox then
+                    proxySyncing = true
+                    pBox.Text = tb.Text or ""
+                    proxySyncing = false
+                    proxyActiveTb = tb
+                    proxyLeaveCb = leaveVisualFocus
+                    pcall(function()
+                        pBox:CaptureFocus()
+                        pBox.CursorPosition = #pBox.Text + 1
+                        okProxy = (pBox:IsFocused() == true) and (Svc.UIS:GetFocusedTextBox() == pBox)
+                    end)
+                end
+            end
+
+            if okProxy then
                 if not shouldAutoClear then clickBtn.Visible = false end
                 return
             end
-            nativeFocusUnsupported = true
-            pcall(function() tb:ReleaseFocus() end)
+
+            proxyActiveTb = nil
+            proxyLeaveCb = nil
+            if pBox then pcall(function() pBox:ReleaseFocus() end) end
+            leaveVisualFocus()
         end
 
-        clickBtn.Visible = true
-        local pBox = ensureProxyTextBox(proxyForcePlayerGui)
-        if not pBox then return end
-
-        proxySyncing = true
-        pBox.Text = tb.Text or ""
-        proxySyncing = false
-
-        proxyActiveTb = tb
-        proxyLeaveCb = leaveVisualFocus
-        enterVisualFocus(true)
-
-        local okProxy = false
+        -- Fallback: native focus, custom caret stays hidden.
+        local okNative = false
         pcall(function()
-            pBox:CaptureFocus()
-            pBox.CursorPosition = #pBox.Text + 1
-            okProxy = (pBox:IsFocused() == true) and (Svc.UIS:GetFocusedTextBox() == pBox)
+            tb:CaptureFocus()
+            okNative = (tb:IsFocused() == true) and (Svc.UIS:GetFocusedTextBox() == tb)
         end)
-
-        if not okProxy and not proxyForcePlayerGui then
-            proxyForcePlayerGui = true
-            pBox = ensureProxyTextBox(true)
-            if pBox then
-                proxySyncing = true
-                pBox.Text = tb.Text or ""
-                proxySyncing = false
-                proxyActiveTb = tb
-                proxyLeaveCb = leaveVisualFocus
-                pcall(function()
-                    pBox:CaptureFocus()
-                    pBox.CursorPosition = #pBox.Text + 1
-                end)
-            end
+        if okNative then
+            pcall(function() tb.CursorPosition = #tb.Text + 1 end)
+            enterVisualFocus(false)
+            if not shouldAutoClear then clickBtn.Visible = false end
         end
     end
 
