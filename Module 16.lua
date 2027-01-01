@@ -1946,13 +1946,13 @@ pcall(function()
           local argc = select("#", ...)
           local parts = {}
           for i = 1, math.min(argc, 4) do
-            local ok, sv = pcall(function()
-              local v = select(i, ...)
-              local t = typeof(v)
-              if t == "Instance" then return v.ClassName .. ":" .. v.Name end
-              if t == "string" then return v end
-              return tostring(v)
-            end)
+            local v = select(i, ...)
+            local ok, sv = pcall(function(x)
+              local t = typeof(x)
+              if t == "Instance" then return x.ClassName .. ":" .. x.Name end
+              if t == "string" then return x end
+              return tostring(x)
+            end, v)
             local sv2 = ok and tostring(sv) or "?"
             if #sv2 > 30 then sv2 = sv2:sub(1, 30) .. "~" end
             parts[#parts + 1] = sv2
