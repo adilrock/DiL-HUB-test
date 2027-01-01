@@ -1541,7 +1541,6 @@ track(Svc.RunService.Heartbeat:Connect(function()
       if hc and hp then
         far.cacheChr, far.cachePart, far.cachePos = hc, hp, hpos
         far.cacheX, far.cacheY, far.cacheVp, far.cacheT = mx, my, false, now
-        activateSpoof(hc, hp, hpos, 0.7)
       end
     end
   end
