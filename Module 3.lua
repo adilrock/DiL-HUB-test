@@ -195,7 +195,6 @@ local proxyActiveTb = nil
 local proxyLeaveCb = nil
 local proxySyncing = false
 local proxyForcePlayerGui = false
-local nativeFocusUnsupported = false
 
 local function isGuiChainVisible(obj)
     local curr = obj
@@ -406,9 +405,6 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
     tb.Focused:Connect(function()
         if proxyActiveTb == tb then return end
         enterVisualFocus(false)
-        if not shouldAutoClear and clickBtn and clickBtn.Parent then
-            clickBtn.Visible = false
-        end
     end)
 
     tb.FocusLost:Connect(function()
@@ -439,7 +435,8 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
 
         -- Try the hidden proxy textbox first. A natively focused TextBox draws
         -- its own caret, so the custom caret would blink twice.
-        clickBtn.Visible = true
+        -- The click button stays visible above the box so a second click is
+        -- handled here too, not by the real TextBox.
         local pBox = ensureProxyTextBox(proxyForcePlayerGui)
         if pBox then
             proxySyncing = true
@@ -475,7 +472,6 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
             end
 
             if okProxy then
-                if not shouldAutoClear then clickBtn.Visible = false end
                 return
             end
 
@@ -494,7 +490,6 @@ local function enhanceTextBoxFocus(tb, shouldAutoClear, strokeObj)
         if okNative then
             pcall(function() tb.CursorPosition = #tb.Text + 1 end)
             enterVisualFocus(false)
-            if not shouldAutoClear then clickBtn.Visible = false end
         end
     end
 
