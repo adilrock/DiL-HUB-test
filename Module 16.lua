@@ -1,4 +1,4 @@
-local env = (getgenv and getgenv()) or nil
+﻿local env = (getgenv and getgenv()) or nil
 local Hub = env and env.__ui_bridge
 if not Hub then return end
 
@@ -1654,12 +1654,21 @@ pcall(function()
         return true, u
       end
     end
-    if far.activeChr and os.clock() <= far.spoofExp then
-      local myHrp = F.getHRP(S.player)
-      local myPos = myHrp and rawGet(myHrp, "Position") or nil
-      if myPos and (orig - myPos).Magnitude <= 12 then return true, u end
-    end
     return false, nil
+  end
+
+  local function isClickingNow()
+    return ((os.clock() - far.lastCoordT) <= 0.9) or Svc.UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+  end
+
+  local function charFarFromMe(chr)
+    if not chr then return false end
+    local myHrp = F.getHRP(S.player)
+    local myPos = myHrp and rawGet(myHrp, "Position") or nil
+    local tRoot = getCharRoot(chr)
+    local rPos = tRoot and rawGet(tRoot, "Position") or nil
+    if not myPos or not rPos then return false end
+    return (rPos - myPos).Magnitude > 9
   end
 
   ncCtl.post = function(kind, self, r1, r2, r3, r4, argc, a1, a2, a3)
@@ -1670,6 +1679,8 @@ pcall(function()
       local myPos = myHrp and rawGet(myHrp, "Position") or nil
       local holdDur = ((os.clock() - far.lastCoordT) <= 0.85 or Svc.UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) and 12.0 or 4.5
 
+      if not isClickingNow() then return nil end
+
       if r1 and r1.Instance then
         local _, oc = findCharFromInst(r1.Instance)
         if oc then
@@ -1677,7 +1688,7 @@ pcall(function()
           local rPos = tRoot and rawGet(tRoot, "Position") or r1.Position
           local bp = upgradeHitPart(oc, r1.Instance)
           local charDist = (myPos and rPos) and (rPos - myPos).Magnitude or 0
-          if charDist <= 9 and r1.Distance <= 20 then return nil end
+          if charDist <= 9 then return nil end
           activateSpoof(oc, bp, rPos, holdDur)
           return makeShortRayResult(bp, a2.Unit) or r1
         end
@@ -1694,6 +1705,7 @@ pcall(function()
             ec = findNearestOtherCharAt(ext.Position, 8.5)
           end
           if ec and isCharVisibleFrom(a1, ec, ext.Position) then
+            if not charFarFromMe(ec) then return nil end
             local usePart = (a3.FilterType == Enum.RaycastFilterType.Include) and ext.Instance or upgradeHitPart(ec, ext.Instance)
             activateSpoof(ec, usePart, ext.Position, holdDur)
             return makeShortRayResult(usePart, uDir) or ext
@@ -1704,6 +1716,7 @@ pcall(function()
       local fc, fp, fpos = findTargetAlongRay(a1, uDir, true)
       if not fc or not fp then fc, fp, fpos = getCursorFarTargetCached() end
       if fc and fp then
+        if not charFarFromMe(fc) then return nil end
         local targetWorldPos = fpos or rawGet(fp, "Position")
         if targetWorldPos then
           local tDist = (targetWorldPos - a1).Magnitude
@@ -1721,7 +1734,7 @@ pcall(function()
       end
 
     elseif kind == 2 and (self == rawLP or self == S.player) and typeof(a1) == "Vector3" then
-      if type(r1) == "number" and r1 > 9 and far.activeChr and os.clock() <= far.spoofExp then
+      if type(r1) == "number" and r1 > 9 and far.activeChr and os.clock() <= far.spoofExp and isClickingNow() and charFarFromMe(far.activeChr) then
         local tRoot = getCharRoot(far.activeChr)
         local rPos = (tRoot and rawGet(tRoot, "Position")) or far.activeRealPos
         local myHrp = F.getHRP(S.player)
@@ -1736,6 +1749,8 @@ pcall(function()
       local myHrp = F.getHRP(S.player)
       local myPos = myHrp and rawGet(myHrp, "Position") or nil
       local holdDur = ((os.clock() - far.lastCoordT) <= 0.85 or Svc.UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)) and 12.0 or 4.5
+
+      if not isClickingNow() then return nil end
 
       if r1 then
         local _, oc = findCharFromInst(r1)
@@ -1755,6 +1770,7 @@ pcall(function()
       local fc, fp, fpos = findTargetAlongRay(a1.Origin, uDir, true)
       if not fc or not fp then fc, fp, fpos = getCursorFarTargetCached() end
       if fc and fp then
+        if not charFarFromMe(fc) then return nil end
         local targetWorldPos = fpos or rawGet(fp, "Position")
         if targetWorldPos then
           local tDist = (targetWorldPos - a1.Origin).Magnitude
@@ -1770,7 +1786,7 @@ pcall(function()
       end
 
     elseif kind == 4 and typeof(r1) == "CFrame" then
-      if not far.activeChr or os.clock() > far.spoofExp or far.activeChr.Parent == nil then return nil end
+      if not far.activeChr or os.clock() > far.spoofExp or far.activeChr.Parent == nil or not isClickingNow() or not charFarFromMe(far.activeChr) then return nil end
       local myHrp = F.getHRP(S.player)
       local tRoot = getCharRoot(far.activeChr)
       local myPos = myHrp and rawGet(myHrp, "Position") or nil
