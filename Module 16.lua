@@ -1230,6 +1230,28 @@ local function findExternalWeldedCDs(chr)
   return out
 end
 
+local function countOverlayButtons(chr)
+  local n = 0
+  for _, d in ipairs(chr:GetDescendants()) do
+    if d.ClassName == "BillboardGui" and d.Enabled then
+      for _, g in ipairs(d:GetDescendants()) do
+        if g:IsA("GuiButton") and g.Visible then n = n + 1 end
+      end
+    end
+  end
+  local pg = S.player and S.player:FindFirstChildOfClass("PlayerGui")
+  if pg then
+    for _, d in ipairs(pg:GetDescendants()) do
+      if d.ClassName == "BillboardGui" and d.Adornee and (d.Adornee == chr or d.Adornee:IsDescendantOf(chr)) then
+        for _, g in ipairs(d:GetDescendants()) do
+          if g:IsA("GuiButton") and g.Visible then n = n + 1 end
+        end
+      end
+    end
+  end
+  return n
+end
+
 local function tryFireOverlayBillboardBtn(chr)
   local candidates = {}
   local function collectFromBB(bb)
@@ -1300,6 +1322,21 @@ local function triggerFarCharInteract(chr, hitPart, hitPos, tapStartT, pierced, 
   local cam = Svc.Workspace.CurrentCamera or S.camera
   local camDist = (cam and rPos) and (rPos - cam.CFrame.Position).Magnitude or FAR_RAY
   if not pierced and realCharDist <= KEEP_NATIVE then return end
+
+  if S.farClickEnabled and type(F.Notify) == "function" then
+    local nowT = os.clock()
+    if (nowT - (far.dbgT or 0)) > 1.5 then
+      far.dbgT = nowT
+      local nCD, nPP = 0, 0
+      for _, d in ipairs(chr:GetDescendants()) do
+        if d:IsA("ClickDetector") then nCD = nCD + 1
+        elseif d:IsA("ProximityPrompt") then nPP = nPP + 1 end
+      end
+      local ext = 0
+      if nCD == 0 then ext = #findExternalWeldedCDs(chr) end
+      F.Notify("Far Click Debug", string.format("dist=%d pierce=%s cd=%d ext=%d bb=%d pp=%d", math.floor(realCharDist + 0.5), tostring(pierced), nCD, ext, countOverlayButtons(chr), nPP), 6)
+    end
+  end
 
   local cds, seen = {}, {}
   local function push(cd)
