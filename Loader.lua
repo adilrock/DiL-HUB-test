@@ -1,4 +1,4 @@
-local env = (getgenv and getgenv()) or _G
+﻿local env = (getgenv and getgenv()) or _G
 if type(env) ~= "table" then return end
 
 local nowClock = os.clock()
@@ -38,7 +38,8 @@ local MODULES = {
     { slot = "M16", file = "Module 16.lua", name = "Potato FPS Engine" },
     { slot = "M17", file = "Module 17.lua", name = "Anti-AFK & Admin Guard" },
     { slot = "M18", file = "Module 18.lua", name = "Misc Tab UI" },
-    { slot = "M19", file = "Module 19.lua", name = "Window Layout Manager" }
+    { slot = "M19", file = "Module 19.lua", name = "Window Layout Manager" },
+    { slot = "M20", file = "Module 20.lua", name = "Billiard Aim" }
 }
 
 local WORKER_COUNT = 6

@@ -1,4 +1,4 @@
-local env = (getgenv and getgenv()) or nil
+﻿local env = (getgenv and getgenv()) or nil
 local Hub = env and env.__ui_bridge
 if not Hub then return end
 
@@ -1039,7 +1039,8 @@ local TAB_HINTS = {
     PLAYER = "Press buttons to toggle ON/OFF. Drag sliders to change values.",
     TELEPORT = "Search a player name in the search box, then press an action button.",
     SUMMIT = "Save positions with CP, then load them again anytime.",
-    MISC = "The Utility Menu holds extra tools. Press a button to toggle ON/OFF."
+    MISC = "The Utility Menu holds extra tools. Press a button to toggle ON/OFF.",
+    POOL = "Press Billiard Aim ON, then point the mouse at the pool table."
 }
 
 local tabHint = Instance.new("TextLabel", main)
