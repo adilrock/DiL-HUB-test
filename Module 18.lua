@@ -270,8 +270,8 @@ UI.espBtn = espBtn
 
 espBtn.MouseButton1Click:Connect(function()
   local nextEsp = not (S.espEnabled == true)
-  if F.setEspState then
-    F.setEspState(nextEsp)
+  if F.setESPState then
+    F.setESPState(nextEsp)
   elseif F.toggleEsp then
     F.toggleEsp()
   else

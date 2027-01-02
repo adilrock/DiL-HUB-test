@@ -168,7 +168,16 @@ F.setESPState = function(state)
     if UI.espBtn then
         UI.espBtn.Text = F.formatToggleText("👁️ ESP Player", S.espEnabled)
     end
+    if not S.espEnabled then
+        for p in pairs(espObjects) do
+            F.clearESPForPlayer(p)
+        end
+    end
     F.updateESP()
+end
+F.setEspState = F.setESPState
+F.toggleEsp = function()
+    F.setESPState(not (S.espEnabled == true))
 end
 
 task.spawn(function()

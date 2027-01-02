@@ -1040,7 +1040,7 @@ local TAB_HINTS = {
     TELEPORT = "Search a player name in the search box, then press an action button.",
     SUMMIT = "Save positions with CP, then load them again anytime.",
     MISC = "The Utility Menu holds extra tools. Press a button to toggle ON/OFF.",
-    POOL = "Press Billiard Aim ON, then point the mouse at the pool table."
+    POOL = "Press Billiard Aim ON, then open the pool table. Bot aims and shoots."
 }
 
 local tabHint = Instance.new("TextLabel", main)
