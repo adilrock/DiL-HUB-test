@@ -151,6 +151,7 @@ local aimBeamCache = {}
 local feltCache = nil
 local debugParts = {}
 local scanTime = -10
+local debugDone = false
 
 local function partInCharacter(part)
     local cur = part
@@ -226,7 +227,7 @@ end
 
 local function refreshWorld(cue, radius)
     local now = os.clock()
-    if (now - scanTime) < 0.7 and not (cue and (feltCache == nil or radius == nil)) then return end
+    if (now - scanTime) < 0.6 then return end
     scanTime = now
     local nextBalls, nextParts, nextBeams = {}, {}, {}
     local bestFelt, bestDiff = nil, math.huge
@@ -273,7 +274,7 @@ local function refreshWorld(cue, radius)
     if bestFelt then feltCache = bestFelt end
 
     -- Collect nearby non-ball parts for one-shot debug output.
-    if cuePos and #dbg < 18 then
+    if cuePos and not debugDone then
         for i = 1, #descs do
             local d = descs[i]
             if d:IsA("BasePart") and not isOwnOverlay(d) and not partInCharacter(d) and not candidateBall(d) then
@@ -418,7 +419,6 @@ local function readGameAimDir(cuePos, radius)
 end
 
 local lastDebug = -10
-local debugDone = false
 local function dumpDebug(cuePos)
     if debugDone then return end
     local now = os.clock()
