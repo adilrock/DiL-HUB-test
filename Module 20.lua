@@ -291,9 +291,11 @@ local function refreshWorld(cue, radius)
                 local sz = d.Size
                 local pos = d.Position
                 local top = pos.Y + (sz.Y * 0.5)
-                local inside = cuePos.X >= (pos.X - sz.X * 0.5 - 2) and cuePos.X <= (pos.X + sz.X * 0.5 + 2)
-                    and cuePos.Z >= (pos.Z - sz.Z * 0.5 - 2) and cuePos.Z <= (pos.Z + sz.Z * 0.5 + 2)
-                if inside and top <= cuePos.Y + 0.5 then
+                local okLocal, localPos = pcall(function() return d.CFrame:PointToObjectSpace(cuePos) end)
+                local inside = okLocal and localPos
+                    and math.abs(localPos.X) <= (sz.X * 0.5 + 2)
+                    and math.abs(localPos.Z) <= (sz.Z * 0.5 + 2)
+                if inside and top <= cuePos.Y + 0.5 and top >= cuePos.Y - 7 then
                     local diff = math.abs(top - targetTop)
                     if diff < bestDiff then
                         bestDiff = diff
@@ -320,14 +322,15 @@ local function refreshWorld(cue, radius)
             if d:IsA("BasePart") and not isOwnOverlay(d) and not candidateBall(d) then
                 local dp = d.Position - cuePos
                 local hd = math.sqrt(dp.X * dp.X + dp.Z * dp.Z)
-                if hd < 30 and math.abs(dp.Y) < 8 then
+                if hd < 80 then
                     local sz = d.Size
-                    local mn = math.min(sz.X, math.min(sz.Y, sz.Z))
-                    if candidateFelt(d) and (sz.X >= 8 and sz.Z >= 8) then
-                        if #dbg < 30 then
-                            dbg[#dbg + 1] = string.format("FELT? %s|%s|sz %.2f,%.2f,%.2f|pos %.1f,%.1f,%.1f|col %d,%d,%d",
+                    local top = d.Position.Y + (sz.Y * 0.5)
+                    if candidateFelt(d) and sz.X >= 8 and sz.Z >= 8
+                        and top <= cuePos.Y + 0.5 and top >= cuePos.Y - 7 then
+                        if #dbg < 25 then
+                            dbg[#dbg + 1] = string.format("FELT? %s|%s|sz %.2f,%.2f,%.2f|pos %.1f,%.1f,%.1f|tr %.2f|col %d,%d,%d",
                                 d.ClassName, tostring(d.Name), sz.X, sz.Y, sz.Z,
-                                d.Position.X, d.Position.Y, d.Position.Z,
+                                d.Position.X, d.Position.Y, d.Position.Z, d.Transparency,
                                 math.floor(d.Color.R * 255), math.floor(d.Color.G * 255), math.floor(d.Color.B * 255))
                         end
                     end
@@ -376,8 +379,18 @@ local function refreshWorld(cue, radius)
     if cuePos then debugReady = true end
 end
 
+local function playerPos()
+    local ch = player and player.Character
+    if ch then
+        local hrp = ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso")
+        if hrp and hrp:IsA("BasePart") then return hrp.Position end
+    end
+    return nil
+end
+
 local function pickCue()
-    local best, bestScore = nil, -1
+    local best, bestNeighbors, bestDist = nil, 0, math.huge
+    local pp = playerPos()
     for i = 1, #ballCache do
         local b = ballCache[i]
         if b.Parent then
@@ -396,14 +409,25 @@ local function pickCue()
                         end
                     end
                 end
-                if score > bestScore then
-                    best = b
-                    bestScore = score
+                if score >= 2 then
+                    local dist = 0
+                    if pp then
+                        local dx = bp.X - pp.X
+                        local dz = bp.Z - pp.Z
+                        dist = math.sqrt(dx * dx + dz * dz)
+                    else
+                        dist = score * -1
+                    end
+                    if dist < bestDist then
+                        best = b
+                        bestNeighbors = score
+                        bestDist = dist
+                    end
                 end
             end
         end
     end
-    if best and bestScore >= 2 then return best end
+    if best and bestNeighbors >= 2 then return best end
     return nil
 end
 
@@ -593,12 +617,17 @@ end
 local function getBounds(felt, radius)
     local pos = felt.Position
     local sz = felt.Size
+    local cf = felt.CFrame
+    local hx = cf.RightVector * (sz.X * 0.5)
+    local hz = cf.LookVector * (sz.Z * 0.5)
+    local ex = math.abs(hx.X) + math.abs(hz.X)
+    local ez = math.abs(hx.Z) + math.abs(hz.Z)
     local inset = radius * 0.8
     return {
-        x0 = pos.X - sz.X * 0.5 + inset,
-        x1 = pos.X + sz.X * 0.5 - inset,
-        z0 = pos.Z - sz.Z * 0.5 + inset,
-        z1 = pos.Z + sz.Z * 0.5 - inset,
+        x0 = pos.X - ex + inset,
+        x1 = pos.X + ex - inset,
+        z0 = pos.Z - ez + inset,
+        z1 = pos.Z + ez - inset,
     }
 end
 
