@@ -425,11 +425,17 @@ local function dumpDebug(cuePos)
     if (now - lastDebug) < 3 then return end
     lastDebug = now
     debugDone = true
-    print("[Billiard debug] felt=" .. tostring(feltCache and feltCache.Name) ..
+    local f = feltCache
+    local fs = "nil"
+    if f then
+        fs = string.format("%s|%s|sz %.2f,%.2f,%.2f|pos %.2f,%.2f,%.2f", f.ClassName, tostring(f.Name),
+            f.Size.X, f.Size.Y, f.Size.Z, f.Position.X, f.Position.Y, f.Position.Z)
+    end
+    warn("[Billiard debug] felt=" .. fs ..
         " aimParts=" .. tostring(#aimPartCache) .. " aimBeams=" .. tostring(#aimBeamCache) ..
         " cue=" .. string.format("%.2f,%.2f,%.2f", cuePos.X, cuePos.Y, cuePos.Z))
     for i = 1, #debugParts do
-        print("[Billiard debug] part " .. i .. ": " .. debugParts[i])
+        warn("[Billiard debug] part " .. i .. ": " .. debugParts[i])
     end
 end
 
@@ -689,7 +695,7 @@ track(Svc.RunService.RenderStepped:Connect(function(dt)
     local ok, err = pcall(updateOverlay)
     if not ok and not debugDone then
         debugDone = true
-        print("[Billiard debug] error: " .. tostring(err))
+        warn("[Billiard debug] error: " .. tostring(err))
     end
 end))
 
