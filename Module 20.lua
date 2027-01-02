@@ -231,7 +231,6 @@ end
 
 local function candidateFelt(part)
     if not part:IsA("BasePart") then return false end
-    if part.Transparency >= 0.9 then return false end
     local sz = part.Size
     if sz.X < 8 or sz.Z < 8 then return false end
     return true
@@ -313,6 +312,7 @@ local function refreshWorld(cue, radius)
     aimBeamCache = nextBeams
     stickCache = nextSticks
     if bestFelt then feltCache = bestFelt end
+    if cuePos and cuePos.Y then feltCache = bestFelt end
 
     -- Collect nearby info for one-shot debug output.
     local adbg, sdbg = {}, {}
@@ -322,17 +322,16 @@ local function refreshWorld(cue, radius)
             if d:IsA("BasePart") and not isOwnOverlay(d) and not candidateBall(d) then
                 local dp = d.Position - cuePos
                 local hd = math.sqrt(dp.X * dp.X + dp.Z * dp.Z)
-                if hd < 80 then
-                    local sz = d.Size
-                    local top = d.Position.Y + (sz.Y * 0.5)
-                    if candidateFelt(d) and sz.X >= 8 and sz.Z >= 8
-                        and top <= cuePos.Y + 0.5 and top >= cuePos.Y - 7 then
-                        if #dbg < 25 then
-                            dbg[#dbg + 1] = string.format("FELT? %s|%s|sz %.2f,%.2f,%.2f|pos %.1f,%.1f,%.1f|tr %.2f|col %d,%d,%d",
-                                d.ClassName, tostring(d.Name), sz.X, sz.Y, sz.Z,
-                                d.Position.X, d.Position.Y, d.Position.Z, d.Transparency,
-                                math.floor(d.Color.R * 255), math.floor(d.Color.G * 255), math.floor(d.Color.B * 255))
-                        end
+                local sz = d.Size
+                local top = d.Position.Y + (sz.Y * 0.5)
+                local okL, lp = pcall(function() return d.CFrame:PointToObjectSpace(cuePos) end)
+                local contains = okL and lp and math.abs(lp.X) <= sz.X * 0.5 and math.abs(lp.Z) <= sz.Z * 0.5
+                if contains and top <= cuePos.Y + 0.5 and top >= cuePos.Y - 9 then
+                    if #dbg < 30 then
+                        dbg[#dbg + 1] = string.format("UNDER %s|%s|sz %.2f,%.2f,%.2f|pos %.1f,%.1f,%.1f|top %.2f|tr %.2f|col %d,%d,%d",
+                            d.ClassName, tostring(d.Name), sz.X, sz.Y, sz.Z,
+                            d.Position.X, d.Position.Y, d.Position.Z, top, d.Transparency,
+                            math.floor(d.Color.R * 255), math.floor(d.Color.G * 255), math.floor(d.Color.B * 255))
                     end
                 end
             end
@@ -586,6 +585,7 @@ local function readStickDir(cuePos, radius)
 end
 
 local lastDebug = -10
+local lastCue = nil
 local function dumpDebug(cuePos)
     if debugDone or not debugReady then return end
     local now = os.clock()
@@ -598,10 +598,20 @@ local function dumpDebug(cuePos)
         fs = string.format("%s|%s|sz %.2f,%.2f,%.2f|pos %.2f,%.2f,%.2f", f.ClassName, tostring(f.Name),
             f.Size.X, f.Size.Y, f.Size.Z, f.Position.X, f.Position.Y, f.Position.Z)
     end
+    local cu = lastCue
+    local cs = "nil"
+    if cu then
+        local mesh = cu:FindFirstChildOfClass("SpecialMesh")
+        cs = string.format("%s|%s|sz %.2f,%.2f,%.2f|col %d,%d,%d|mesh %s", cu.ClassName, tostring(cu.Name),
+            cu.Size.X, cu.Size.Y, cu.Size.Z,
+            math.floor(cu.Color.R * 255), math.floor(cu.Color.G * 255), math.floor(cu.Color.B * 255),
+            mesh and string.format("%s %.1f,%.1f,%.1f", tostring(mesh.MeshType), mesh.Scale.X, mesh.Scale.Y, mesh.Scale.Z) or "none")
+    end
     warn("[Billiard debug] felt=" .. fs ..
         " aimParts=" .. tostring(#aimPartCache) .. " aimBeams=" .. tostring(#aimBeamCache) ..
         " sticks=" .. tostring(#stickCache) ..
-        " cue=" .. string.format("%.2f,%.2f,%.2f", cuePos.X, cuePos.Y, cuePos.Z))
+        " cue=" .. string.format("%.2f,%.2f,%.2f", cuePos.X, cuePos.Y, cuePos.Z) ..
+        " cuePart=" .. cs)
     for i = 1, #aimDebugParts do
         warn("[Billiard debug] aim " .. i .. ": " .. aimDebugParts[i])
     end
@@ -744,6 +754,17 @@ local function setStatus(text, force)
     if statusLbl and statusLbl.Parent then statusLbl.Text = text end
 end
 
+local function ballRadius(part)
+    local r = math.min(part.Size.X, math.min(part.Size.Y, part.Size.Z)) * 0.5
+    local mesh = part:FindFirstChildOfClass("SpecialMesh")
+    if mesh then
+        local sc = math.max(math.abs(mesh.Scale.X), math.max(math.abs(mesh.Scale.Y), math.abs(mesh.Scale.Z)))
+        if sc > 1.01 then r = r * sc end
+    end
+    if r < 0.05 then r = 0.3 end
+    return r
+end
+
 local function updateOverlay()
     if not S.billiardEnabled or Hub.Alive == false then
         resetVisuals()
@@ -758,8 +779,8 @@ local function updateOverlay()
         setStatus("Billiard Aim: ON | bola putih tidak ditemukan")
         return
     end
-    local radius = math.min(cue.Size.X, math.min(cue.Size.Y, cue.Size.Z)) * 0.5
-    if radius < 0.05 then radius = 0.3 end
+    lastCue = cue
+    local radius = ballRadius(cue)
     refreshWorld(cue, radius)
     local diameter = radius * 2
     local cuePos = cue.Position
@@ -785,27 +806,29 @@ local function updateOverlay()
         return
     end
 
-    local dir = readGameAimDir(cuePos, radius)
-    local src = "garis game"
+    -- The game aims where the mouse points on the table, so the mouse ray is
+    -- the primary source. The game aim line and cue stick are fallbacks.
+    local dir = nil
+    local src = "mouse"
+    local feltY = cuePos.Y - radius
+    local mouse = player:GetMouse()
+    local okRay, ray = pcall(function() return cam:ScreenPointToRay(mouse.X, mouse.Y) end)
+    if okRay and ray and math.abs(ray.Direction.Y) > 0.0001 then
+        local t = (feltY - ray.Origin.Y) / ray.Direction.Y
+        if t > 0 then
+            local aimPoint = ray.Origin + ray.Direction * t
+            local toAim = aimPoint - cuePos
+            local h = Vector3.new(toAim.X, 0, toAim.Z)
+            if h.Magnitude > 0.05 then dir = h.Unit end
+        end
+    end
+    if not dir then
+        dir = readGameAimDir(cuePos, radius)
+        src = "garis game"
+    end
     if not dir then
         dir = readStickDir(cuePos, radius)
         src = "stick"
-    end
-    if not dir then
-        -- Fallback: aim with mouse ray onto the felt plane.
-        local feltY = cuePos.Y - radius
-        local mouse = player:GetMouse()
-        local okRay, ray = pcall(function() return cam:ScreenPointToRay(mouse.X, mouse.Y) end)
-        if okRay and ray and math.abs(ray.Direction.Y) > 0.0001 then
-            local t = (feltY - ray.Origin.Y) / ray.Direction.Y
-            if t > 0 then
-                local aimPoint = ray.Origin + ray.Direction * t
-                local toAim = aimPoint - cuePos
-                local h = Vector3.new(toAim.X, 0, toAim.Z)
-                if h.Magnitude > 0.05 then dir = h.Unit end
-            end
-        end
-        src = "mouse"
     end
     if not dir then
         resetVisuals()
