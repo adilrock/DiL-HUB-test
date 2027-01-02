@@ -284,7 +284,7 @@ local function refreshWorld(cue, radius)
                 if p0 and p1 and cuePos then
                     local hd = Vector3.new(p1.X - p0.X, 0, p1.Z - p0.Z).Magnitude
                     if hd >= 0.6 and math.abs(p0.Y - cuePos.Y) < 5 then
-                        nextBeams[#nextBeams + 1] = { a = p0, b = p1 }
+                        nextBeams[#nextBeams + 1] = { a = p0, b = p1, name = lname }
                     end
                 end
                 local lname = string.lower(tostring(d.Name))
@@ -608,15 +608,32 @@ local function aimFromSegment(p1, p2, cuePos, radius)
 end
 
 -- Read the game's aim line direction. Returns unit Vector3 or nil.
+local lastAimBeam = "?"
 local function readGameAimDir(cuePos, radius)
     local bestDir, bestLen = nil, 0
+    local prefDir, prefLen = nil, 0
     for i = 1, #aimBeamCache do
         local b = aimBeamCache[i]
-        local dir, len = aimFromSegment(b.a, b.b, cuePos, radius)
-        if dir and len > bestLen then
-            bestLen = len
-            bestDir = dir
+        local nm = b.name or ""
+        local skip = string.find(nm, "ghost", 1, true) or string.find(nm, "object", 1, true) or string.find(nm, "far", 1, true)
+        if not skip then
+            local dir, len = aimFromSegment(b.a, b.b, cuePos, radius)
+            if dir then
+                if len > bestLen then
+                    bestLen = len
+                    bestDir = dir
+                    lastAimBeam = nm
+                end
+                if string.find(nm, "aimline", 1, true) and len > prefLen then
+                    prefLen = len
+                    prefDir = dir
+                end
+            end
         end
+    end
+    if prefDir then
+        bestDir = prefDir
+        lastAimBeam = "aimline"
     end
     for i = 1, #aimPartCache do
         local p = aimPartCache[i]
@@ -763,7 +780,7 @@ local function dumpDebug(cuePos)
         " aimParts=" .. tostring(#aimPartCache) .. " aimBeams=" .. tostring(#aimBeamCache) ..
         " sticks=" .. tostring(#stickCache) ..
         " cue=" .. string.format("%.2f,%.2f,%.2f", cuePos.X, cuePos.Y, cuePos.Z) ..
-        " cuePart=" .. cs)
+        " cuePart=" .. cs .. " beam=" .. tostring(lastAimBeam))
     for i = 1, #aimDebugParts do
         warn("[Billiard debug] aim " .. i .. ": " .. aimDebugParts[i])
     end
@@ -776,85 +793,101 @@ local function dumpDebug(cuePos)
 end
 
 -- ===== Rectangle table prediction =====
-local function getBounds(felt, radius)
-    local pos = felt.Position
-    local sz = felt.Size
-    local cf = felt.CFrame
-    local hx = cf.RightVector * (sz.X * 0.5)
-    local hz = cf.LookVector * (sz.Z * 0.5)
-    local ex = math.abs(hx.X) + math.abs(hz.X)
-    local ez = math.abs(hx.Z) + math.abs(hz.Z)
+local function makeBounds(felt, radius)
     local inset = radius * 0.8
     return {
-        x0 = pos.X - ex + inset,
-        x1 = pos.X + ex - inset,
-        z0 = pos.Z - ez + inset,
-        z1 = pos.Z + ez - inset,
+        cf = felt.CFrame,
+        hx = felt.Size.X * 0.5 - inset,
+        hz = felt.Size.Z * 0.5 - inset,
     }
 end
 
-local function traceRect(start, dir, balls, exclude, bnd, radius, maxBounces, maxLen)
+-- Trace inside the felt's own rectangle (works for any table rotation).
+local function traceRect(bnd, start, dir, balls, exclude, radius, maxBounces, maxLen)
+    local cf = bnd.cf
+    local okS, ls = pcall(function() return cf:PointToObjectSpace(start) end)
+    if not okS or not ls then return {}, nil, nil end
+    local okD, ld = pcall(function() return cf:VectorToObjectSpace(dir) end)
+    if not okD or not ld then return {}, nil, nil end
+    local su, sv = ls.X, ls.Z
+    local lu, lv = ld.X, ld.Z
+    local dl = math.sqrt(lu * lu + lv * lv)
+    if dl < 1e-5 then return {}, nil, nil end
+    lu = lu / dl
+    lv = lv / dl
+    local u0, u1 = -bnd.hx, bnd.hx
+    local v0, v1 = -bnd.hz, bnd.hz
+
+    local lb = {}
+    if balls and radius then
+        for i = 1, #balls do
+            local b = balls[i]
+            if b ~= exclude and b.Parent then
+                local ok, lp = pcall(function() return cf:PointToObjectSpace(b.Position) end)
+                if ok and lp then lb[#lb + 1] = { u = lp.X, v = lp.Z, part = b } end
+            end
+        end
+    end
+
+    local function toWorld(u, v)
+        local ok, wp = pcall(function() return cf:PointToWorldSpace(Vector3.new(u, ls.Y, v)) end)
+        if ok and wp then return Vector3.new(wp.X, start.Y, wp.Z) end
+        return Vector3.new(start.X, start.Y, start.Z)
+    end
+
     local segs = {}
-    local px, pz = start.X, start.Z
-    local py = start.Y
-    local dx, dz = dir.X, dir.Z
-    local dl = math.sqrt(dx * dx + dz * dz)
-    if dl < 1e-5 then return segs, nil, nil end
-    dx = dx / dl
-    dz = dz / dl
+    local pu, pv = su, sv
+    local du, dv = lu, lv
     local remaining = maxLen
     local bounces = 0
-    local hitBall = nil
-    local ghost = nil
+    local hitBall, ghost = nil, nil
 
     for _ = 1, maxBounces + 1 do
         if remaining <= 0.05 then break end
-        local tX = math.huge
-        local nX = 0
-        if dx > 1e-6 then
-            tX = (bnd.x1 - px) / dx
-            nX = -1
-        elseif dx < -1e-6 then
-            tX = (bnd.x0 - px) / dx
-            nX = 1
+        local tU = math.huge
+        local nU = 0
+        if du > 1e-6 then
+            tU = (u1 - pu) / du
+            nU = -1
+        elseif du < -1e-6 then
+            tU = (u0 - pu) / du
+            nU = 1
         end
-        if tX < 0 then tX = math.huge end
+        if tU < 0 then tU = math.huge end
 
-        local tZ = math.huge
-        local nZ = 0
-        if dz > 1e-6 then
-            tZ = (bnd.z1 - pz) / dz
-            nZ = -1
-        elseif dz < -1e-6 then
-            tZ = (bnd.z0 - pz) / dz
-            nZ = 1
+        local tV = math.huge
+        local nV = 0
+        if dv > 1e-6 then
+            tV = (v1 - pv) / dv
+            nV = -1
+        elseif dv < -1e-6 then
+            tV = (v0 - pv) / dv
+            nV = 1
         end
-        if tZ < 0 then tZ = math.huge end
+        if tV < 0 then tV = math.huge end
 
-        local tw = math.min(tX, tZ)
+        local tw = math.min(tU, tV)
         if tw == math.huge then break end
-        local wnx, wnz = 0, 0
-        if tX <= tZ then wnx = nX else wnz = nZ end
+        local wnU, wnV = 0, 0
+        if tU <= tV then wnU = nU else wnV = nV end
 
         local bestT = tw
         local bestBall = nil
-        if balls and radius then
+        if radius then
             local rr = radius * 2
             local rr2 = rr * rr
-            for i = 1, #balls do
-                local b = balls[i]
-                if b ~= exclude and b.Parent then
-                    local cx = b.Position.X - px
-                    local cz = b.Position.Z - pz
-                    local along = cx * dx + cz * dz
-                    if along > 0 and along < bestT + rr then
-                        local perp2 = cx * cx + cz * cz - along * along
-                        if perp2 <= rr2 then
-                            local t = along - math.sqrt(rr2 - perp2)
-                            if t >= 0 and t < bestT then
-                                bestT = t
-                                bestBall = b
-                            end
+            for i = 1, #lb do
+                local e = lb[i]
+                local cu = e.u - pu
+                local cv = e.v - pv
+                local along = cu * du + cv * dv
+                if along > 0 and along < bestT + rr then
+                    local perp2 = cu * cu + cv * cv - along * along
+                    if perp2 <= rr2 then
+                        local t = along - math.sqrt(rr2 - perp2)
+                        if t >= 0 and t < bestT then
+                            bestT = t
+                            bestBall = e
                         end
                     end
                 end
@@ -862,35 +895,33 @@ local function traceRect(start, dir, balls, exclude, bnd, radius, maxBounces, ma
         end
 
         if bestT > remaining then
-            local ex = px + dx * remaining
-            local ez = pz + dz * remaining
-            segs[#segs + 1] = { a = Vector3.new(px, py, pz), b = Vector3.new(ex, py, ez) }
+            local eu, ev = pu + du * remaining, pv + dv * remaining
+            segs[#segs + 1] = { a = toWorld(pu, pv), b = toWorld(eu, ev) }
             remaining = 0
             break
         end
 
-        local gx = px + dx * bestT
-        local gz = pz + dz * bestT
-        segs[#segs + 1] = { a = Vector3.new(px, py, pz), b = Vector3.new(gx, py, gz) }
+        local gu, gv = pu + du * bestT, pv + dv * bestT
+        segs[#segs + 1] = { a = toWorld(pu, pv), b = toWorld(gu, gv) }
 
         if bestBall then
-            hitBall = bestBall
-            ghost = Vector3.new(gx, py, gz)
+            hitBall = bestBall.part
+            ghost = toWorld(gu, gv)
             break
         end
 
         remaining = remaining - bestT
         bounces = bounces + 1
         if bounces > maxBounces then break end
-        local dot = dx * wnx + dz * wnz
-        dx = dx - 2 * dot * wnx
-        dz = dz - 2 * dot * wnz
-        local nl = math.sqrt(dx * dx + dz * dz)
+        local dot = du * wnU + dv * wnV
+        du = du - 2 * dot * wnU
+        dv = dv - 2 * dot * wnV
+        local nl = math.sqrt(du * du + dv * dv)
         if nl < 1e-5 then break end
-        dx = dx / nl
-        dz = dz / nl
-        px = gx + dx * 0.03
-        pz = gz + dz * 0.03
+        du = du / nl
+        dv = dv / nl
+        pu = gu + du * 0.03
+        pv = gv + dv * 0.03
     end
     return segs, hitBall, ghost
 end
@@ -1039,8 +1070,8 @@ local function updateOverlay()
 
     local felt = feltCache
     if felt and felt.Parent then
-        local bnd = getBounds(felt, radius)
-        local segs, hitBall, ghost = traceRect(cuePos, dir, tableBalls, cue, bnd, radius, S.billiardBounces, 600)
+        local bnd = makeBounds(felt, radius)
+        local segs, hitBall, ghost = traceRect(bnd, cuePos, dir, tableBalls, cue, radius, S.billiardBounces, 600)
         for i = 1, #segs do
             addLine(segs[i].a, segs[i].b, colorMain, thick)
         end
@@ -1055,7 +1086,7 @@ local function updateOverlay()
                     if tableBalls[i] ~= hitBall then tBalls[#tBalls + 1] = tableBalls[i] end
                 end
                 local tStart = Vector3.new(hitBall.Position.X, cuePos.Y, hitBall.Position.Z)
-                local tSegs = traceRect(tStart, tdir, tBalls, hitBall, bnd, radius, 1, 160)
+                local tSegs = traceRect(bnd, tStart, tdir, tBalls, hitBall, radius, 1, 160)
                 for i = 1, #tSegs do
                     addLine(tSegs[i].a, tSegs[i].b, colorTarget, thick * 0.9)
                 end
@@ -1063,7 +1094,7 @@ local function updateOverlay()
                 local tangent = Vector3.new(dir.X - tdir.X * proj, 0, dir.Z - tdir.Z * proj)
                 if tangent.Magnitude > 0.06 then
                     tangent = tangent.Unit
-                    local cSegs = traceRect(ghost, tangent, tableBalls, cue, bnd, radius, 1, 160)
+                    local cSegs = traceRect(bnd, ghost, tangent, tableBalls, cue, radius, 1, 160)
                     for i = 1, #cSegs do
                         addLine(cSegs[i].a, cSegs[i].b, colorDeflect, thick * 0.8)
                     end
