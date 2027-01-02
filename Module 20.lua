@@ -150,8 +150,10 @@ local aimPartCache = {}
 local aimBeamCache = {}
 local feltCache = nil
 local debugParts = {}
+local aimDebugParts = {}
 local scanTime = -10
 local debugDone = false
+local debugReady = false
 
 local function partInCharacter(part)
     local cur = part
@@ -274,20 +276,22 @@ local function refreshWorld(cue, radius)
     if bestFelt then feltCache = bestFelt end
 
     -- Collect nearby non-ball parts for one-shot debug output.
+    local adbg = {}
     if cuePos and not debugDone then
         for i = 1, #descs do
             local d = descs[i]
-            if d:IsA("BasePart") and not isOwnOverlay(d) and not partInCharacter(d) and not candidateBall(d) then
+            if d:IsA("BasePart") and not isOwnOverlay(d) and not candidateBall(d) then
                 local dp = d.Position - cuePos
                 local hd = math.sqrt(dp.X * dp.X + dp.Z * dp.Z)
-                if hd < 45 and math.abs(dp.Y) < 6 then
+                if hd < 45 and math.abs(dp.Y) < 8 then
                     local sz = d.Size
                     local mn = math.min(sz.X, math.min(sz.Y, sz.Z))
                     local mx = math.max(sz.X, math.max(sz.Y, sz.Z))
-                    if mn <= 1.0 or isTeal(d.Color) or mx >= 15 then
-                        if #dbg < 18 then
-                            dbg[#dbg + 1] = string.format("%s|%s|sz %.2f,%.2f,%.2f|col %d,%d,%d|tr %.2f",
+                    if mn <= 1.2 or isTeal(d.Color) or mx >= 8 then
+                        if #dbg < 25 then
+                            dbg[#dbg + 1] = string.format("%s|%s|sz %.2f,%.2f,%.2f|pos %.1f,%.1f,%.1f|col %d,%d,%d|tr %.2f",
                                 d.ClassName, tostring(d.Name), sz.X, sz.Y, sz.Z,
+                                d.Position.X, d.Position.Y, d.Position.Z,
                                 math.floor(d.Color.R * 255), math.floor(d.Color.G * 255), math.floor(d.Color.B * 255),
                                 d.Transparency)
                         end
@@ -295,8 +299,21 @@ local function refreshWorld(cue, radius)
                 end
             end
         end
+        for i = 1, #descs do
+            local d = descs[i]
+            if d:IsA("BasePart") and not isOwnOverlay(d) and candidateAimPart(d) then
+                local sz = d.Size
+                adbg[#adbg + 1] = string.format("%s|%s|sz %.2f,%.2f,%.2f|pos %.1f,%.1f,%.1f|col %d,%d,%d|tr %.2f",
+                    d.ClassName, tostring(d.Name), sz.X, sz.Y, sz.Z,
+                    d.Position.X, d.Position.Y, d.Position.Z,
+                    math.floor(d.Color.R * 255), math.floor(d.Color.G * 255), math.floor(d.Color.B * 255),
+                    d.Transparency)
+            end
+        end
     end
     debugParts = dbg
+    aimDebugParts = adbg
+    if cuePos then debugReady = true end
 end
 
 local function pickCue()
@@ -420,7 +437,7 @@ end
 
 local lastDebug = -10
 local function dumpDebug(cuePos)
-    if debugDone then return end
+    if debugDone or not debugReady then return end
     local now = os.clock()
     if (now - lastDebug) < 3 then return end
     lastDebug = now
@@ -434,6 +451,9 @@ local function dumpDebug(cuePos)
     warn("[Billiard debug] felt=" .. fs ..
         " aimParts=" .. tostring(#aimPartCache) .. " aimBeams=" .. tostring(#aimBeamCache) ..
         " cue=" .. string.format("%.2f,%.2f,%.2f", cuePos.X, cuePos.Y, cuePos.Z))
+    for i = 1, #aimDebugParts do
+        warn("[Billiard debug] aim " .. i .. ": " .. aimDebugParts[i])
+    end
     for i = 1, #debugParts do
         warn("[Billiard debug] part " .. i .. ": " .. debugParts[i])
     end
