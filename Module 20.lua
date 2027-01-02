@@ -149,6 +149,7 @@ end
 local ballCache = {}
 local aimPartCache = {}
 local aimBeamCache = {}
+local objectBeamCache = {}
 local stickCache = {}
 local feltCache = nil
 local debugParts = {}
@@ -239,18 +240,7 @@ local function candidateFelt(part)
     return true
 end
 
-local function lineEndpoints(d)
-    local cs
-    if d:IsA("Beam") then
-        cs = d.Color
-    elseif d:IsA("Trail") then
-        cs = d.Color
-    else
-        return nil
-    end
-    local kps = cs and cs.Keypoints
-    local kp = kps and kps[1]
-    if not kp or not isTeal(kp.Value) then return nil end
+local function beamEndpoints(d)
     local a0, a1 = d.Attachment0, d.Attachment1
     if not a0 or not a1 then return nil end
     local ok0, p0 = pcall(function() return a0.WorldPosition end)
@@ -259,11 +249,24 @@ local function lineEndpoints(d)
     return p0, p1
 end
 
+local function lineEndpoints(d)
+    local cs
+    if d:IsA("Beam") or d:IsA("Trail") then
+        cs = d.Color
+    else
+        return nil
+    end
+    local kps = cs and cs.Keypoints
+    local kp = kps and kps[1]
+    if not kp or not isTeal(kp.Value) then return nil end
+    return beamEndpoints(d)
+end
+
 local function refreshWorld(cue, radius)
     local now = os.clock()
     if (now - scanTime) < 0.6 then return end
     scanTime = now
-    local nextBalls, nextParts, nextBeams, nextSticks = {}, {}, {}, {}
+    local nextBalls, nextParts, nextBeams, nextSticks, nextObjBeams = {}, {}, {}, {}, {}
     local feltCands = {}
     local bestFelt, bestDiff = nil, math.huge
     local dbg = {}
@@ -282,6 +285,16 @@ local function refreshWorld(cue, radius)
                     local hd = Vector3.new(p1.X - p0.X, 0, p1.Z - p0.Z).Magnitude
                     if hd >= 0.6 and math.abs(p0.Y - cuePos.Y) < 5 then
                         nextBeams[#nextBeams + 1] = { a = p0, b = p1 }
+                    end
+                end
+                local lname = string.lower(tostring(d.Name))
+                if d:IsA("Beam") and string.find(lname, "object", 1, true) then
+                    local q0, q1 = beamEndpoints(d)
+                    if q0 and q1 and cuePos then
+                        local hd = Vector3.new(q1.X - q0.X, 0, q1.Z - q0.Z).Magnitude
+                        if hd >= 0.6 then
+                            nextObjBeams[#nextObjBeams + 1] = { a = q0, b = q1 }
+                        end
                     end
                 end
             end
@@ -310,6 +323,7 @@ local function refreshWorld(cue, radius)
     ballCache = nextBalls
     aimPartCache = nextParts
     aimBeamCache = nextBeams
+    objectBeamCache = nextObjBeams
     stickCache = nextSticks
 
     -- Choose the felt: the part that contains the most table balls, then the
@@ -916,6 +930,29 @@ local function ballRadius(part)
     return r
 end
 
+-- Direction of the game's target ball line (AimObjectLine) near the hit ball.
+local function readObjectDir(hitBall)
+    local bestDir, bestLen = nil, 0
+    if not hitBall then return nil end
+    local hp = hitBall.Position
+    for i = 1, #objectBeamCache do
+        local b = objectBeamCache[i]
+        local da = Vector3.new(b.a.X - hp.X, 0, b.a.Z - hp.Z).Magnitude
+        local db = Vector3.new(b.b.X - hp.X, 0, b.b.Z - hp.Z).Magnitude
+        local len = Vector3.new(b.b.X - b.a.X, 0, b.b.Z - b.a.Z).Magnitude
+        if len >= 0.6 and math.min(da, db) <= 8 and len > bestLen then
+            local pn, pf
+            if da <= db then pn, pf = b.a, b.b else pn, pf = b.b, b.a end
+            local dir = Vector3.new(pf.X - pn.X, 0, pf.Z - pn.Z)
+            if dir.Magnitude > 0.3 then
+                bestLen = len
+                bestDir = dir.Unit
+            end
+        end
+    end
+    return bestDir
+end
+
 local function updateOverlay()
     if not S.billiardEnabled or Hub.Alive == false then
         resetVisuals()
@@ -962,6 +999,10 @@ local function updateOverlay()
     local dir = nil
     local src = "mouse"
     local feltY = cuePos.Y - radius
+    if feltCache and feltCache.Parent then
+        local fs = feltCache.Size
+        feltY = feltCache.Position.Y + fs.Y * 0.5
+    end
     local mouse = player:GetMouse()
     local okRay, ray = pcall(function() return cam:ScreenPointToRay(mouse.X, mouse.Y) end)
     if okRay and ray and math.abs(ray.Direction.Y) > 0.0001 then
@@ -1007,6 +1048,11 @@ local function updateOverlay()
             local tdir = Vector3.new(sep.X, 0, sep.Z)
             if tdir.Magnitude > 0.02 then
                 tdir = tdir.Unit
+                local gameT = readObjectDir(hitBall)
+                if gameT then
+                    local along = gameT.X * tdir.X + gameT.Z * tdir.Z
+                    if along > 0.5 then tdir = gameT end
+                end
                 local tBalls = {}
                 for i = 1, #tableBalls do
                     if tableBalls[i] ~= hitBall then tBalls[#tBalls + 1] = tableBalls[i] end
