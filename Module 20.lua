@@ -17,9 +17,10 @@ S.billiardBounces = math.clamp(tonumber(S.billiardBounces) or 3, 1, 6)
 
 -- ============================================================================
 -- BILLIARD AIM OVERLAY
--- Draws a long aim line from the white cue ball to the mouse cursor, predicts
--- cushion bounces, the ghost ball, the target ball path and the cue ball
--- deflection. Works for center-ball hits only (the game has no cue spin).
+-- Reads the game's own thin teal aim line near the white cue ball, extends it
+-- into a long line, predicts cushion bounces inside the table felt, the ghost
+-- ball, the target ball path and the cue ball deflection.
+-- Works for center-ball hits only (the game has no cue spin).
 -- ============================================================================
 
 local statusLbl = Instance.new("TextLabel", poolPage)
@@ -44,7 +45,7 @@ hintLbl.TextWrapped = true
 hintLbl.TextColor3 = THEME.SUBTEXT
 hintLbl.TextXAlignment = Enum.TextXAlignment.Left
 hintLbl.TextYAlignment = Enum.TextYAlignment.Top
-hintLbl.Text = "ON: arahkan mouse ke meja. Garis cyan = jalur bola putih, garis kuning = jalur bola target, garis putih = pantulan bola putih setelah tumbukan."
+hintLbl.Text = "ON: garis cyan = arah garis bidik game yang dipanjangkan + pantulan. Garis kuning = jalur bola target, garis putih = pantulan bola putih setelah tumbukan."
 
 local function setToggleText()
     billiardBtn.Text = S.billiardEnabled and "Billiard Aim: ON" or "Billiard Aim: OFF"
@@ -54,7 +55,7 @@ billiardBtn.MouseButton1Click:Connect(function()
     S.billiardEnabled = not S.billiardEnabled
     setToggleText()
     if F.Notify then
-        F.Notify("Billiard Aim", S.billiardEnabled and "Garis pantulan ON. Arahkan mouse ke meja." or "Garis pantulan OFF.", 2)
+        F.Notify("Billiard Aim", S.billiardEnabled and "Garis pantulan ON. Arahkan bidikan ke meja." or "Garis pantulan OFF.", 2)
     end
 end)
 
@@ -143,19 +144,11 @@ local function showGhost(center, diameter)
     ghostPart.Transparency = 0.55
 end
 
--- ===== Ball scan =====
+-- ===== World scan =====
 local ballCache = {}
-local ballCacheSet = {}
-local ballCacheTime = -10
-
-local function isJunkName(name)
-    local n = string.lower(tostring(name or ""))
-    local keys = { "aim", "line", "guide", "indic", "stick", "beam", "marker", "ghost", "arrow", "outline", "highlight", "preview", "traject", "laser", "raycast", "ring", "circle" }
-    for i = 1, #keys do
-        if string.find(n, keys[i], 1, true) then return true end
-    end
-    return false
-end
+local aimLineCache = {}
+local feltCache = nil
+local scanTime = -10
 
 local function partInCharacter(part)
     local cur = part
@@ -163,6 +156,11 @@ local function partInCharacter(part)
         if cur:IsA("Model") and cur:FindFirstChildOfClass("Humanoid") then return true end
         cur = cur.Parent
     end
+    return false
+end
+
+local function isOwnOverlay(d)
+    if visualFolder and d:IsDescendantOf(visualFolder) then return true end
     return false
 end
 
@@ -182,22 +180,64 @@ local function candidateBall(part)
     return (mx / mn) <= 1.3
 end
 
-local function refreshBalls()
+-- Thin teal/cyan part = the game's aim line.
+local function candidateAimLine(part)
+    if not part:IsA("BasePart") then return false end
+    if part.Transparency >= 0.95 then return false end
+    local c = part.Color
+    if c.G < 0.5 or c.B < 0.5 then return false end
+    if (c.R > 0.6) or ((c.B - c.R) < 0.25) or ((c.G - c.R) < 0.2) then return false end
+    local sz = part.Size
+    local mx = math.max(sz.X, math.max(sz.Y, sz.Z))
+    local mn = math.min(sz.X, math.min(sz.Y, sz.Z))
+    if mx < 0.8 or mx > 80 then return false end
+    if mn > 0.45 then return false end
+    return true
+end
+
+local function candidateFelt(part)
+    if not part:IsA("BasePart") then return false end
+    if part.Transparency >= 0.9 then return false end
+    local sz = part.Size
+    if sz.X < 10 or sz.Z < 10 then return false end
+    if sz.Y > 6 then return false end
+    return true
+end
+
+local function refreshWorld(cue, radius)
     local now = os.clock()
-    if (now - ballCacheTime) < 0.7 then return end
-    ballCacheTime = now
-    local nextList, nextSet = {}, {}
+    if (now - scanTime) < 0.7 and not (cue and feltCache == nil) then return end
+    scanTime = now
+    local nextBalls, nextLines = {}, {}
+    local bestFelt, bestArea = nil, 0
     local ok, descs = pcall(function() return Workspace:GetDescendants() end)
     if not ok or type(descs) ~= "table" then return end
+    local feltY = nil
+    if cue then feltY = cue.Position.Y - radius end
+
     for i = 1, #descs do
         local d = descs[i]
-        if candidateBall(d) and not partInCharacter(d) then
-            nextList[#nextList + 1] = d
-            nextSet[d] = true
+        if d:IsA("BasePart") and not isOwnOverlay(d) and not partInCharacter(d) then
+            if candidateBall(d) then
+                nextBalls[#nextBalls + 1] = d
+            elseif candidateAimLine(d) then
+                nextLines[#nextLines + 1] = d
+            elseif candidateFelt(d) and feltY then
+                local top = d.Position.Y + (d.Size.Y * 0.5)
+                if math.abs(top - feltY) < 0.8 then
+                    local area = d.Size.X * d.Size.Z
+                    if area > bestArea then
+                        bestArea = area
+                        bestFelt = d
+                    end
+                end
+            end
         end
     end
-    ballCache = nextList
-    ballCacheSet = nextSet
+    ballCache = nextBalls
+    aimLineCache = nextLines
+    if bestFelt then feltCache = bestFelt end
+    if feltCache and (not feltCache.Parent or not candidateFelt(feltCache)) then feltCache = bestFelt end
 end
 
 local function pickCue()
@@ -240,82 +280,187 @@ local function allBallsSlow(list)
     return true
 end
 
--- ===== Ray prediction =====
-local MAX_RAY = 400
-local ExcludeType = Enum.RaycastFilterType.Exclude or Enum.RaycastFilterType.Blacklist
-
-local function castAllowed(origin, dir, baseList, ballsSet, radius)
-    local list = {}
-    for i = 1, #baseList do list[i] = baseList[i] end
-    for _ = 1, 8 do
-        local params = RaycastParams.new()
-        params.FilterType = ExcludeType
-        params.FilterDescendantsInstances = list
-        params.IgnoreWater = true
-        pcall(function() params.RespectCanCollide = false end)
-        local res = Workspace:Raycast(origin, dir * MAX_RAY, params)
-        if not res then return nil end
-        local inst = res.Instance
-        if ballsSet[inst] then return res end
-        local sz = inst.Size
-        local minDim = math.min(sz.X, math.min(sz.Y, sz.Z))
-        local junk = (inst.Transparency > 0.6)
-            or isJunkName(inst.Name)
-            or (minDim < radius * 0.3)
-            or partInCharacter(inst)
-        if not junk then return res end
-        list[#list + 1] = inst
+-- Read the game's aim line direction. Returns unit Vector3 or nil.
+local function readGameAimDir(cuePos, radius)
+    local bestDir, bestLen = nil, 0
+    for i = 1, #aimLineCache do
+        local p = aimLineCache[i]
+        if p and p.Parent then
+            local cf = p.CFrame
+            local sz = p.Size
+            local axes = {
+                { v = cf.RightVector, s = sz.X },
+                { v = cf.UpVector, s = sz.Y },
+                { v = cf.LookVector, s = sz.Z },
+            }
+            local axis, len = nil, 0
+            for k = 1, 3 do
+                local ax = axes[k]
+                local hv = Vector3.new(ax.v.X, 0, ax.v.Z)
+                local hl = hv.Magnitude
+                if hl > 0.7 and ax.s > len then
+                    axis = hv / hl
+                    len = ax.s
+                end
+            end
+            if axis and len >= 0.8 then
+                local center = p.Position
+                if math.abs(center.Y - cuePos.Y) < 3 then
+                    local half = len * 0.5
+                    local e1 = center + axis * half
+                    local e2 = center - axis * half
+                    -- distance from cue center to the line segment (XZ)
+                    local rel = Vector3.new(cuePos.X - center.X, 0, cuePos.Z - center.Z)
+                    local along = rel.X * axis.X + rel.Z * axis.Z
+                    if along < -half then along = -half elseif along > half then along = half end
+                    local closest = Vector3.new(center.X + axis.X * along, cuePos.Y, center.Z + axis.Z * along)
+                    local dist = (closest - Vector3.new(cuePos.X, cuePos.Y, cuePos.Z)).Magnitude
+                    -- the line must touch or start near the cue ball
+                    if dist <= radius + 1.2 then
+                        local d1 = (e1 - cuePos)
+                        local d2 = (e2 - cuePos)
+                        local dir = axis
+                        local m1 = d1.X * d1.X + d1.Z * d1.Z
+                        local m2 = d2.X * d2.X + d2.Z * d2.Z
+                        if m2 > m1 then dir = -axis end
+                        if len > bestLen then
+                            bestLen = len
+                            bestDir = dir
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if bestDir then
+        return Vector3.new(bestDir.X, 0, bestDir.Z).Unit
     end
     return nil
 end
 
-local function traceSteps(startPos, dir, ballsSet, baseList, radius, maxBounces, maxLen)
+-- ===== Rectangle table prediction =====
+local function getBounds(felt, radius)
+    local pos = felt.Position
+    local sz = felt.Size
+    local inset = radius * 0.8
+    return {
+        x0 = pos.X - sz.X * 0.5 + inset,
+        x1 = pos.X + sz.X * 0.5 - inset,
+        z0 = pos.Z - sz.Z * 0.5 + inset,
+        z1 = pos.Z + sz.Z * 0.5 - inset,
+    }
+end
+
+local function traceRect(start, dir, balls, exclude, bnd, radius, maxBounces, maxLen)
     local segs = {}
-    local pos = startPos
-    local curDir = dir
+    local px, pz = start.X, start.Z
+    local py = start.Y
+    local dx, dz = dir.X, dir.Z
+    local dl = math.sqrt(dx * dx + dz * dz)
+    if dl < 1e-5 then return segs, nil, nil end
+    dx = dx / dl
+    dz = dz / dl
     local remaining = maxLen
     local bounces = 0
     local hitBall = nil
-    local hitPos = nil
-    for _ = 1, maxBounces + 2 do
-        if remaining <= 0.5 then break end
-        local res = castAllowed(pos, curDir, baseList, ballsSet, radius)
-        if not res then break end
-        local p = res.Position
-        local segLen = (p - pos).Magnitude
-        if segLen > remaining then
-            p = pos + curDir * remaining
-            segs[#segs + 1] = { a = pos, b = p }
+    local ghost = nil
+
+    for _ = 1, maxBounces + 1 do
+        if remaining <= 0.05 then break end
+        local tX = math.huge
+        local nX = 0
+        if dx > 1e-6 then
+            tX = (bnd.x1 - px) / dx
+            nX = -1
+        elseif dx < -1e-6 then
+            tX = (bnd.x0 - px) / dx
+            nX = 1
+        end
+        if tX < 0 then tX = math.huge end
+
+        local tZ = math.huge
+        local nZ = 0
+        if dz > 1e-6 then
+            tZ = (bnd.z1 - pz) / dz
+            nZ = -1
+        elseif dz < -1e-6 then
+            tZ = (bnd.z0 - pz) / dz
+            nZ = 1
+        end
+        if tZ < 0 then tZ = math.huge end
+
+        local tw = math.min(tX, tZ)
+        if tw == math.huge then break end
+        local wnx, wnz = 0, 0
+        if tX <= tZ then wnx = nX else wnz = nZ end
+
+        local bestT = tw
+        local bestBall = nil
+        if balls and radius then
+            local rr = radius * 2
+            local rr2 = rr * rr
+            for i = 1, #balls do
+                local b = balls[i]
+                if b ~= exclude and b.Parent then
+                    local cx = b.Position.X - px
+                    local cz = b.Position.Z - pz
+                    local along = cx * dx + cz * dz
+                    if along > 0 and along < bestT + rr then
+                        local perp2 = cx * cx + cz * cz - along * along
+                        if perp2 <= rr2 then
+                            local t = along - math.sqrt(rr2 - perp2)
+                            if t >= 0 and t < bestT then
+                                bestT = t
+                                bestBall = b
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        if bestT > remaining then
+            local ex = px + dx * remaining
+            local ez = pz + dz * remaining
+            segs[#segs + 1] = { a = Vector3.new(px, py, pz), b = Vector3.new(ex, py, ez) }
             remaining = 0
             break
         end
-        segs[#segs + 1] = { a = pos, b = p }
-        remaining = remaining - segLen
-        local inst = res.Instance
-        if ballsSet[inst] then
-            hitBall = inst
-            hitPos = p
+
+        local gx = px + dx * bestT
+        local gz = pz + dz * bestT
+        segs[#segs + 1] = { a = Vector3.new(px, py, pz), b = Vector3.new(gx, py, gz) }
+
+        if bestBall then
+            hitBall = bestBall
+            ghost = Vector3.new(gx, py, gz)
             break
         end
-        local n = res.Normal
-        local nh = Vector3.new(n.X, 0, n.Z)
-        if nh.Magnitude < 0.2 then break end
-        nh = nh.Unit
+
+        remaining = remaining - bestT
         bounces = bounces + 1
         if bounces > maxBounces then break end
-        curDir = curDir - nh * (2 * curDir:Dot(nh))
-        if curDir.Magnitude < 0.01 then break end
-        curDir = curDir.Unit
-        pos = p + curDir * 0.05
+        local dot = dx * wnx + dz * wnz
+        dx = dx - 2 * dot * wnx
+        dz = dz - 2 * dot * wnz
+        local nl = math.sqrt(dx * dx + dz * dz)
+        if nl < 1e-5 then break end
+        dx = dx / nl
+        dz = dz / nl
+        px = gx + dx * 0.03
+        pz = gz + dz * 0.03
     end
-    return segs, hitBall, hitPos
+    return segs, hitBall, ghost
 end
 
 local lastStatus = 0
+local lastText = ""
 local function setStatus(text, force)
     local now = os.clock()
     if not force and (now - lastStatus) < 0.5 then return end
+    if text == lastText and not force then return end
     lastStatus = now
+    lastText = text
     if statusLbl and statusLbl.Parent then statusLbl.Text = text end
 end
 
@@ -325,8 +470,8 @@ local function updateOverlay()
         setStatus("Billiard Aim: OFF")
         return
     end
-    refreshBalls()
     local cam = Workspace.CurrentCamera
+    refreshWorld(pickCue(), 0.3)
     local cue = pickCue()
     if not cue or not cam then
         resetVisuals()
@@ -334,6 +479,8 @@ local function updateOverlay()
         return
     end
     local radius = math.min(cue.Size.X, math.min(cue.Size.Y, cue.Size.Z)) * 0.5
+    if radius < 0.05 then radius = 0.3 end
+    refreshWorld(cue, radius)
     local diameter = radius * 2
     local cuePos = cue.Position
 
@@ -342,7 +489,7 @@ local function updateOverlay()
         local b = ballCache[i]
         if b ~= cue and b.Parent then
             local d = b.Position - cuePos
-            if math.abs(d.Y) < 3 and math.sqrt(d.X * d.X + d.Z * d.Z) < 36 then
+            if math.abs(d.Y) < 3 and math.sqrt(d.X * d.X + d.Z * d.Z) < 40 then
                 tableBalls[#tableBalls + 1] = b
             end
         end
@@ -358,72 +505,77 @@ local function updateOverlay()
         return
     end
 
-    local feltY = cuePos.Y - radius
-    local mouse = player:GetMouse()
-    local aimPoint = nil
-    local okRay, ray = pcall(function() return cam:ScreenPointToRay(mouse.X, mouse.Y) end)
-    if okRay and ray and math.abs(ray.Direction.Y) > 0.0001 then
-        local t = (feltY - ray.Origin.Y) / ray.Direction.Y
-        if t > 0 then aimPoint = ray.Origin + ray.Direction * t end
+    local dir = readGameAimDir(cuePos, radius)
+    local src = "garis game"
+    if not dir then
+        -- Fallback: aim with mouse ray onto the felt plane.
+        local feltY = cuePos.Y - radius
+        local mouse = player:GetMouse()
+        local okRay, ray = pcall(function() return cam:ScreenPointToRay(mouse.X, mouse.Y) end)
+        if okRay and ray and math.abs(ray.Direction.Y) > 0.0001 then
+            local t = (feltY - ray.Origin.Y) / ray.Direction.Y
+            if t > 0 then
+                local aimPoint = ray.Origin + ray.Direction * t
+                local toAim = aimPoint - cuePos
+                local h = Vector3.new(toAim.X, 0, toAim.Z)
+                if h.Magnitude > 0.05 then dir = h.Unit end
+            end
+        end
+        src = "mouse"
     end
-    if not aimPoint then
+    if not dir then
         resetVisuals()
-        setStatus("Billiard Aim: ON | arahkan mouse ke meja")
+        setStatus("Billiard Aim: ON | garis bidik belum terbaca")
         return
     end
-    local toAim = aimPoint - cuePos
-    local dir = Vector3.new(toAim.X, 0, toAim.Z)
-    if dir.Magnitude < 0.05 then
-        resetVisuals()
-        return
-    end
-    dir = dir.Unit
-
-    local baseList = {}
-    local players = Svc.Players:GetPlayers()
-    for i = 1, #players do
-        local ch = players[i].Character
-        if ch then baseList[#baseList + 1] = ch end
-    end
-    if visualFolder then baseList[#baseList + 1] = visualFolder end
-
-    local startPos = cuePos + dir * (radius + 0.03)
-    local segs, hitBall, hitPos = traceSteps(startPos, dir, ballCacheSet, baseList, radius, S.billiardBounces, 600)
 
     resetVisuals()
     local colorMain = Color3.fromRGB(0, 220, 255)
     local colorTarget = Color3.fromRGB(255, 214, 64)
     local colorDeflect = Color3.fromRGB(255, 255, 255)
-    local thick = math.max(radius * 0.2, 0.05)
-    for i = 1, #segs do
-        addLine(segs[i].a, segs[i].b, colorMain, thick)
-    end
+    local thick = math.max(radius * 0.22, 0.06)
 
-    if hitBall and hitPos then
-        local ghostCenter = hitPos - dir * radius
-        showGhost(ghostCenter, diameter)
-        local sep = hitBall.Position - ghostCenter
-        local tdir = Vector3.new(sep.X, 0, sep.Z)
-        if tdir.Magnitude > 0.02 then
-            tdir = tdir.Unit
-            local tStart = hitBall.Position + tdir * (radius + 0.03)
-            local tSegs = traceSteps(tStart, tdir, ballCacheSet, baseList, radius, 1, 160)
-            for i = 1, #tSegs do
-                addLine(tSegs[i].a, tSegs[i].b, colorTarget, thick * 0.9)
-            end
-            local proj = dir.X * tdir.X + dir.Z * tdir.Z
-            local tangent = Vector3.new(dir.X - tdir.X * proj, 0, dir.Z - tdir.Z * proj)
-            if tangent.Magnitude > 0.06 then
-                tangent = tangent.Unit
-                local cStart = ghostCenter + tangent * (radius + 0.03)
-                local cSegs = traceSteps(cStart, tangent, ballCacheSet, baseList, radius, 1, 160)
-                for i = 1, #cSegs do
-                    addLine(cSegs[i].a, cSegs[i].b, colorDeflect, thick * 0.8)
+    local felt = feltCache
+    if felt and felt.Parent then
+        local bnd = getBounds(felt, radius)
+        local segs, hitBall, ghost = traceRect(cuePos, dir, tableBalls, cue, bnd, radius, S.billiardBounces, 600)
+        for i = 1, #segs do
+            addLine(segs[i].a, segs[i].b, colorMain, thick)
+        end
+        if hitBall and ghost then
+            showGhost(ghost, diameter)
+            local sep = hitBall.Position - ghost
+            local tdir = Vector3.new(sep.X, 0, sep.Z)
+            if tdir.Magnitude > 0.02 then
+                tdir = tdir.Unit
+                local tBalls = {}
+                for i = 1, #tableBalls do
+                    if tableBalls[i] ~= hitBall then tBalls[#tBalls + 1] = tableBalls[i] end
+                end
+                local tStart = Vector3.new(hitBall.Position.X, cuePos.Y, hitBall.Position.Z)
+                local tSegs = traceRect(tStart, tdir, tBalls, hitBall, bnd, radius, 1, 160)
+                for i = 1, #tSegs do
+                    addLine(tSegs[i].a, tSegs[i].b, colorTarget, thick * 0.9)
+                end
+                local proj = dir.X * tdir.X + dir.Z * tdir.Z
+                local tangent = Vector3.new(dir.X - tdir.X * proj, 0, dir.Z - tdir.Z * proj)
+                if tangent.Magnitude > 0.06 then
+                    tangent = tangent.Unit
+                    local cSegs = traceRect(ghost, tangent, tableBalls, cue, bnd, radius, 1, 160)
+                    for i = 1, #cSegs do
+                        addLine(cSegs[i].a, cSegs[i].b, colorDeflect, thick * 0.8)
+                    end
                 end
             end
         end
+        setStatus("Billiard Aim: ON | " .. src .. " | pantulan aktif")
+    else
+        -- No felt found: draw a short straight line only.
+        local a = cuePos
+        local b = cuePos + dir * 30
+        addLine(a, b, colorMain, thick)
+        setStatus("Billiard Aim: ON | " .. src .. " | meja tidak terbaca")
     end
-    setStatus("Billiard Aim: ON | garis pantulan aktif")
 end
 
 local acc = 0
@@ -450,6 +602,7 @@ F.TrackConn({
         end
         segParts = {}
         ghostPart = nil
+        feltCache = nil
     end
 })
 
