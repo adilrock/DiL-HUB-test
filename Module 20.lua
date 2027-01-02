@@ -387,47 +387,117 @@ local function playerPos()
     return nil
 end
 
+local function isWhiteBall(b)
+    local c = b.Color
+    local hi = math.max(c.R, math.max(c.G, c.B))
+    local lo = math.min(c.R, math.min(c.G, c.B))
+    return lo >= 0.72 and (hi - lo) <= 0.2
+end
+
+local function stickEnds(p)
+    local cf = p.CFrame
+    local sz = p.Size
+    local axes = {
+        { v = cf.RightVector, s = sz.X },
+        { v = cf.UpVector, s = sz.Y },
+        { v = cf.LookVector, s = sz.Z },
+    }
+    local axis, len = nil, 0
+    for k = 1, 3 do
+        local ax = axes[k]
+        local hv = Vector3.new(ax.v.X, 0, ax.v.Z)
+        local hl = hv.Magnitude
+        if hl > 0.75 and ax.s > len then
+            axis = hv / hl
+            len = ax.s
+        end
+    end
+    if not axis or len < 8 then return nil end
+    local half = len * 0.5
+    local c = p.Position
+    return c + axis * half, c - axis * half, axis, len
+end
+
+-- Pick the cue ball: the white ball closest to a cue stick tip on the same table.
+local lastStick = nil
 local function pickCue()
-    local best, bestNeighbors, bestDist = nil, 0, math.huge
-    local pp = playerPos()
+    local ballY = nil
     for i = 1, #ballCache do
         local b = ballCache[i]
         if b.Parent then
-            local c = b.Color
-            local hi = math.max(c.R, math.max(c.G, c.B))
-            local lo = math.min(c.R, math.min(c.G, c.B))
-            if lo >= 0.72 and (hi - lo) <= 0.2 then
-                local score = 0
-                local bp = b.Position
-                for j = 1, #ballCache do
-                    local o = ballCache[j]
-                    if o ~= b and o.Parent then
-                        local d = o.Position - bp
-                        if math.abs(d.Y) < 3 and math.sqrt(d.X * d.X + d.Z * d.Z) < 36 then
-                            score = score + 1
-                        end
-                    end
+            ballY = b.Position.Y
+            break
+        end
+    end
+    local sticks = {}
+    if ballY then
+        for i = 1, #stickCache do
+            local p = stickCache[i]
+            if p and p.Parent and math.abs(p.Position.Y - ballY) < 8 then
+                local e1, e2 = stickEnds(p)
+                if e1 and e2 then
+                    sticks[#sticks + 1] = { part = p, e1 = e1, e2 = e2 }
                 end
-                if score >= 2 then
-                    local dist = 0
-                    if pp then
-                        local dx = bp.X - pp.X
-                        local dz = bp.Z - pp.Z
-                        dist = math.sqrt(dx * dx + dz * dz)
-                    else
-                        dist = score * -1
-                    end
-                    if dist < bestDist then
-                        best = b
-                        bestNeighbors = score
-                        bestDist = dist
+            end
+        end
+    end
+    local best, bestStick, bestDist = nil, nil, math.huge
+    if #sticks > 0 then
+        for i = 1, #ballCache do
+            local b = ballCache[i]
+            if b and b.Parent and isWhiteBall(b) then
+                local bp = b.Position
+                for k = 1, #sticks do
+                    local st = sticks[k]
+                    for _, e in ipairs({ st.e1, st.e2 }) do
+                        local dx = bp.X - e.X
+                        local dz = bp.Z - e.Z
+                        local d = math.sqrt(dx * dx + dz * dz)
+                        if d < bestDist then
+                            bestDist = d
+                            best = b
+                            bestStick = st.part
+                        end
                     end
                 end
             end
         end
     end
-    if best and bestNeighbors >= 2 then return best end
-    return nil
+    if best and bestDist <= 7 then
+        lastStick = bestStick
+        return best
+    end
+    lastStick = nil
+    -- Fallback: white ball nearest to the player character.
+    local pp = playerPos()
+    local fb, fbDist = nil, math.huge
+    for i = 1, #ballCache do
+        local b = ballCache[i]
+        if b.Parent and isWhiteBall(b) then
+            local score = 0
+            local bp = b.Position
+            for j = 1, #ballCache do
+                local o = ballCache[j]
+                if o ~= b and o.Parent then
+                    local d = o.Position - bp
+                    if math.abs(d.Y) < 3 and math.sqrt(d.X * d.X + d.Z * d.Z) < 36 then score = score + 1 end
+                end
+            end
+            if score >= 2 then
+                local dist = 0
+                if pp then
+                    local dx = bp.X - pp.X
+                    local dz = bp.Z - pp.Z
+                    dist = math.sqrt(dx * dx + dz * dz)
+                end
+                if dist < fbDist then
+                    fb = b
+                    fbDist = dist
+                end
+            end
+        end
+    end
+    return fb
 end
 
 local function allBallsSlow(list)
@@ -521,8 +591,13 @@ end
 -- Direction from the cue stick: from far end to the tip near the cue ball.
 local function readStickDir(cuePos, radius)
     local bestDir, bestLen = nil, 0
+    local list = {}
+    if lastStick then list[#list + 1] = lastStick end
     for i = 1, #stickCache do
-        local p = stickCache[i]
+        if stickCache[i] ~= lastStick then list[#list + 1] = stickCache[i] end
+    end
+    for i = 1, #list do
+        local p = list[i]
         if p and p.Parent then
             local cf = p.CFrame
             local sz = p.Size
