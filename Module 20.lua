@@ -602,10 +602,16 @@ local function dumpDebug(cuePos)
     local cs = "nil"
     if cu then
         local mesh = cu:FindFirstChildOfClass("SpecialMesh")
-        cs = string.format("%s|%s|sz %.2f,%.2f,%.2f|col %d,%d,%d|mesh %s", cu.ClassName, tostring(cu.Name),
+        cs = string.format("%s|%s|sz %.2f,%.2f,%.2f|col %d,%d,%d|mesh %s|scale %.2f|parent %s|parentScale %s", cu.ClassName, tostring(cu.Name),
             cu.Size.X, cu.Size.Y, cu.Size.Z,
             math.floor(cu.Color.R * 255), math.floor(cu.Color.G * 255), math.floor(cu.Color.B * 255),
-            mesh and string.format("%s %.1f,%.1f,%.1f", tostring(mesh.MeshType), mesh.Scale.X, mesh.Scale.Y, mesh.Scale.Z) or "none")
+            mesh and string.format("%s %.1f,%.1f,%.1f", tostring(mesh.MeshType), mesh.Scale.X, mesh.Scale.Y, mesh.Scale.Z) or "none",
+            ballScale(cu), tostring(cu.Parent and cu.Parent.Name),
+            tostring((function()
+                local ok, gs = pcall(function() return cu.Parent:GetScale() end)
+                if ok then return gs end
+                return "n/a"
+            end)()))
     end
     warn("[Billiard debug] felt=" .. fs ..
         " aimParts=" .. tostring(#aimPartCache) .. " aimBeams=" .. tostring(#aimBeamCache) ..
@@ -754,13 +760,26 @@ local function setStatus(text, force)
     if statusLbl and statusLbl.Parent then statusLbl.Text = text end
 end
 
-local function ballRadius(part)
-    local r = math.min(part.Size.X, math.min(part.Size.Y, part.Size.Z)) * 0.5
+local function ballScale(part)
+    local sc = 1
     local mesh = part:FindFirstChildOfClass("SpecialMesh")
     if mesh then
-        local sc = math.max(math.abs(mesh.Scale.X), math.max(math.abs(mesh.Scale.Y), math.abs(mesh.Scale.Z)))
-        if sc > 1.01 then r = r * sc end
+        local ms = math.max(math.abs(mesh.Scale.X), math.max(math.abs(mesh.Scale.Y), math.abs(mesh.Scale.Z)))
+        if ms > 1.01 then sc = sc * ms end
     end
+    local cur = part.Parent
+    while cur and cur ~= Workspace do
+        if cur:IsA("Model") then
+            local ok, gs = pcall(function() return cur:GetScale() end)
+            if ok and type(gs) == "number" and gs > 1.01 then sc = sc * gs end
+        end
+        cur = cur.Parent
+    end
+    return sc
+end
+
+local function ballRadius(part)
+    local r = math.min(part.Size.X, math.min(part.Size.Y, part.Size.Z)) * 0.5 * ballScale(part)
     if r < 0.05 then r = 0.3 end
     return r
 end
@@ -772,15 +791,15 @@ local function updateOverlay()
         return
     end
     local cam = Workspace.CurrentCamera
-    refreshWorld(pickCue(), nil)
     local cue = pickCue()
+    local radius = cue and ballRadius(cue) or 0.25
+    refreshWorld(cue, radius)
     if not cue or not cam then
         resetVisuals()
         setStatus("Billiard Aim: ON | bola putih tidak ditemukan")
         return
     end
     lastCue = cue
-    local radius = ballRadius(cue)
     refreshWorld(cue, radius)
     local diameter = radius * 2
     local cuePos = cue.Position
