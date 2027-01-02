@@ -146,8 +146,10 @@ end
 
 -- ===== World scan =====
 local ballCache = {}
-local aimLineCache = {}
+local aimPartCache = {}
+local aimBeamCache = {}
 local feltCache = nil
+local debugParts = {}
 local scanTime = -10
 
 local function partInCharacter(part)
@@ -162,6 +164,13 @@ end
 local function isOwnOverlay(d)
     if visualFolder and d:IsDescendantOf(visualFolder) then return true end
     return false
+end
+
+local function isTeal(c)
+    if not c then return false end
+    if c.G < 0.4 or c.B < 0.4 then return false end
+    if c.R > 0.75 then return false end
+    return ((c.B - c.R) >= 0.12) or ((c.G - c.R) >= 0.12)
 end
 
 local function candidateBall(part)
@@ -180,18 +189,16 @@ local function candidateBall(part)
     return (mx / mn) <= 1.3
 end
 
--- Thin teal/cyan part = the game's aim line.
-local function candidateAimLine(part)
+-- Thin teal part = the game's aim line.
+local function candidateAimPart(part)
     if not part:IsA("BasePart") then return false end
     if part.Transparency >= 0.95 then return false end
-    local c = part.Color
-    if c.G < 0.5 or c.B < 0.5 then return false end
-    if (c.R > 0.6) or ((c.B - c.R) < 0.25) or ((c.G - c.R) < 0.2) then return false end
+    if not isTeal(part.Color) then return false end
     local sz = part.Size
     local mx = math.max(sz.X, math.max(sz.Y, sz.Z))
     local mn = math.min(sz.X, math.min(sz.Y, sz.Z))
-    if mx < 0.8 or mx > 80 then return false end
-    if mn > 0.45 then return false end
+    if mx < 0.6 or mx > 80 then return false end
+    if mn > math.max(0.8, mx * 0.2) then return false end
     return true
 end
 
@@ -199,35 +206,61 @@ local function candidateFelt(part)
     if not part:IsA("BasePart") then return false end
     if part.Transparency >= 0.9 then return false end
     local sz = part.Size
-    if sz.X < 10 or sz.Z < 10 then return false end
-    if sz.Y > 6 then return false end
+    if sz.X < 8 or sz.Z < 8 then return false end
     return true
+end
+
+local function beamPoints(d)
+    if not d:IsA("Beam") then return nil end
+    local cs = d.Color
+    local kps = cs and cs.Keypoints
+    local kp = kps and kps[1]
+    if not kp or not isTeal(kp.Value) then return nil end
+    local a0, a1 = d.Attachment0, d.Attachment1
+    if not a0 or not a1 then return nil end
+    local ok0, p0 = pcall(function() return a0.WorldPosition end)
+    local ok1, p1 = pcall(function() return a1.WorldPosition end)
+    if not ok0 or not ok1 or not p0 or not p1 then return nil end
+    return p0, p1
 end
 
 local function refreshWorld(cue, radius)
     local now = os.clock()
-    if (now - scanTime) < 0.7 and not (cue and feltCache == nil) then return end
+    if (now - scanTime) < 0.7 and not (cue and (feltCache == nil or radius == nil)) then return end
     scanTime = now
-    local nextBalls, nextLines = {}, {}
-    local bestFelt, bestArea = nil, 0
+    local nextBalls, nextParts, nextBeams = {}, {}, {}
+    local bestFelt, bestDiff = nil, math.huge
+    local dbg = {}
     local ok, descs = pcall(function() return Workspace:GetDescendants() end)
     if not ok or type(descs) ~= "table" then return end
-    local feltY = nil
-    if cue then feltY = cue.Position.Y - radius end
+    local cuePos = cue and cue.Position or nil
+    local targetTop = nil
+    if cuePos and radius then targetTop = cuePos.Y - radius end
 
     for i = 1, #descs do
         local d = descs[i]
-        if d:IsA("BasePart") and not isOwnOverlay(d) and not partInCharacter(d) then
+        if d:IsA("Beam") then
+            if not isOwnOverlay(d) then
+                local p0, p1 = beamPoints(d)
+                if p0 and p1 and cuePos then
+                    local hd = Vector3.new(p1.X - p0.X, 0, p1.Z - p0.Z).Magnitude
+                    if hd >= 0.6 and math.abs(p0.Y - cuePos.Y) < 4 then
+                        nextBeams[#nextBeams + 1] = { a = p0, b = p1 }
+                    end
+                end
+            end
+        elseif d:IsA("BasePart") and not isOwnOverlay(d) and not partInCharacter(d) then
             if candidateBall(d) then
                 nextBalls[#nextBalls + 1] = d
-            elseif candidateAimLine(d) then
-                nextLines[#nextLines + 1] = d
-            elseif candidateFelt(d) and feltY then
-                local top = d.Position.Y + (d.Size.Y * 0.5)
-                if math.abs(top - feltY) < 0.8 then
-                    local area = d.Size.X * d.Size.Z
-                    if area > bestArea then
-                        bestArea = area
+            elseif candidateAimPart(d) then
+                nextParts[#nextParts + 1] = d
+            elseif candidateFelt(d) and targetTop then
+                local sz = d.Size
+                local top = d.Position.Y + (sz.Y * 0.5)
+                if top <= cuePos.Y + 0.5 then
+                    local diff = math.abs(top - targetTop)
+                    if diff < bestDiff then
+                        bestDiff = diff
                         bestFelt = d
                     end
                 end
@@ -235,9 +268,34 @@ local function refreshWorld(cue, radius)
         end
     end
     ballCache = nextBalls
-    aimLineCache = nextLines
+    aimPartCache = nextParts
+    aimBeamCache = nextBeams
     if bestFelt then feltCache = bestFelt end
-    if feltCache and (not feltCache.Parent or not candidateFelt(feltCache)) then feltCache = bestFelt end
+
+    -- Collect nearby non-ball parts for one-shot debug output.
+    if cuePos and #dbg < 18 then
+        for i = 1, #descs do
+            local d = descs[i]
+            if d:IsA("BasePart") and not isOwnOverlay(d) and not partInCharacter(d) and not candidateBall(d) then
+                local dp = d.Position - cuePos
+                local hd = math.sqrt(dp.X * dp.X + dp.Z * dp.Z)
+                if hd < 45 and math.abs(dp.Y) < 6 then
+                    local sz = d.Size
+                    local mn = math.min(sz.X, math.min(sz.Y, sz.Z))
+                    local mx = math.max(sz.X, math.max(sz.Y, sz.Z))
+                    if mn <= 1.0 or isTeal(d.Color) or mx >= 15 then
+                        if #dbg < 18 then
+                            dbg[#dbg + 1] = string.format("%s|%s|sz %.2f,%.2f,%.2f|col %d,%d,%d|tr %.2f",
+                                d.ClassName, tostring(d.Name), sz.X, sz.Y, sz.Z,
+                                math.floor(d.Color.R * 255), math.floor(d.Color.G * 255), math.floor(d.Color.B * 255),
+                                d.Transparency)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    debugParts = dbg
 end
 
 local function pickCue()
@@ -280,11 +338,46 @@ local function allBallsSlow(list)
     return true
 end
 
+-- Try one candidate line segment p1-p2 near the cue ball. Returns dir, len.
+local function aimFromSegment(p1, p2, cuePos, radius)
+    local ax = Vector3.new(p2.X - p1.X, 0, p2.Z - p1.Z)
+    local len = ax.Magnitude
+    if len < 0.5 then return nil end
+    local axis = ax / len
+    local cx = (p1.X + p2.X) * 0.5
+    local cz = (p1.Z + p2.Z) * 0.5
+    local relX = cuePos.X - cx
+    local relZ = cuePos.Z - cz
+    local along = relX * axis.X + relZ * axis.Z
+    local half = len * 0.5
+    if along < -half then along = -half elseif along > half then along = half end
+    local qx = cx + axis.X * along
+    local qz = cz + axis.Z * along
+    local dx = qx - cuePos.X
+    local dz = qz - cuePos.Z
+    local dist = math.sqrt(dx * dx + dz * dz)
+    if dist > radius + 2.0 then return nil end
+    local d1x, d1z = p1.X - cuePos.X, p1.Z - cuePos.Z
+    local d2x, d2z = p2.X - cuePos.X, p2.Z - cuePos.Z
+    local m1 = d1x * d1x + d1z * d1z
+    local m2 = d2x * d2x + d2z * d2z
+    if m1 > m2 then axis = -axis end
+    return axis, len
+end
+
 -- Read the game's aim line direction. Returns unit Vector3 or nil.
 local function readGameAimDir(cuePos, radius)
     local bestDir, bestLen = nil, 0
-    for i = 1, #aimLineCache do
-        local p = aimLineCache[i]
+    for i = 1, #aimBeamCache do
+        local b = aimBeamCache[i]
+        local dir, len = aimFromSegment(b.a, b.b, cuePos, radius)
+        if dir and len > bestLen then
+            bestLen = len
+            bestDir = dir
+        end
+    end
+    for i = 1, #aimPartCache do
+        local p = aimPartCache[i]
         if p and p.Parent then
             local cf = p.CFrame
             local sz = p.Size
@@ -305,28 +398,14 @@ local function readGameAimDir(cuePos, radius)
             end
             if axis and len >= 0.8 then
                 local center = p.Position
-                if math.abs(center.Y - cuePos.Y) < 3 then
+                if math.abs(center.Y - cuePos.Y) < 4 then
                     local half = len * 0.5
                     local e1 = center + axis * half
                     local e2 = center - axis * half
-                    -- distance from cue center to the line segment (XZ)
-                    local rel = Vector3.new(cuePos.X - center.X, 0, cuePos.Z - center.Z)
-                    local along = rel.X * axis.X + rel.Z * axis.Z
-                    if along < -half then along = -half elseif along > half then along = half end
-                    local closest = Vector3.new(center.X + axis.X * along, cuePos.Y, center.Z + axis.Z * along)
-                    local dist = (closest - Vector3.new(cuePos.X, cuePos.Y, cuePos.Z)).Magnitude
-                    -- the line must touch or start near the cue ball
-                    if dist <= radius + 1.2 then
-                        local d1 = (e1 - cuePos)
-                        local d2 = (e2 - cuePos)
-                        local dir = axis
-                        local m1 = d1.X * d1.X + d1.Z * d1.Z
-                        local m2 = d2.X * d2.X + d2.Z * d2.Z
-                        if m2 > m1 then dir = -axis end
-                        if len > bestLen then
-                            bestLen = len
-                            bestDir = dir
-                        end
+                    local dir, segLen = aimFromSegment(e1, e2, cuePos, radius)
+                    if dir and segLen > bestLen then
+                        bestLen = segLen
+                        bestDir = dir
                     end
                 end
             end
@@ -336,6 +415,22 @@ local function readGameAimDir(cuePos, radius)
         return Vector3.new(bestDir.X, 0, bestDir.Z).Unit
     end
     return nil
+end
+
+local lastDebug = -10
+local debugDone = false
+local function dumpDebug(cuePos)
+    if debugDone then return end
+    local now = os.clock()
+    if (now - lastDebug) < 3 then return end
+    lastDebug = now
+    debugDone = true
+    print("[Billiard debug] felt=" .. tostring(feltCache and feltCache.Name) ..
+        " aimParts=" .. tostring(#aimPartCache) .. " aimBeams=" .. tostring(#aimBeamCache) ..
+        " cue=" .. string.format("%.2f,%.2f,%.2f", cuePos.X, cuePos.Y, cuePos.Z))
+    for i = 1, #debugParts do
+        print("[Billiard debug] part " .. i .. ": " .. debugParts[i])
+    end
 end
 
 -- ===== Rectangle table prediction =====
@@ -471,7 +566,7 @@ local function updateOverlay()
         return
     end
     local cam = Workspace.CurrentCamera
-    refreshWorld(pickCue(), 0.3)
+    refreshWorld(pickCue(), nil)
     local cue = pickCue()
     if not cue or not cam then
         resetVisuals()
@@ -529,6 +624,7 @@ local function updateOverlay()
         return
     end
 
+    dumpDebug(cuePos)
     resetVisuals()
     local colorMain = Color3.fromRGB(0, 220, 255)
     local colorTarget = Color3.fromRGB(255, 214, 64)
@@ -590,7 +686,11 @@ track(Svc.RunService.RenderStepped:Connect(function(dt)
     acc = acc + dt
     if acc < 0.03 then return end
     acc = 0
-    pcall(updateOverlay)
+    local ok, err = pcall(updateOverlay)
+    if not ok and not debugDone then
+        debugDone = true
+        print("[Billiard debug] error: " .. tostring(err))
+    end
 end))
 
 F.TrackConn({
