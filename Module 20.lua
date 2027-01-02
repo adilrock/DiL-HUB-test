@@ -994,29 +994,31 @@ local function updateOverlay()
         return
     end
 
-    -- The game aims where the mouse points on the table, so the mouse ray is
-    -- the primary source. The game aim line and cue stick are fallbacks.
+    -- The game's own aim line is exact. Use it first, then the mouse ray on
+    -- the cloth top, then the cue stick.
     local dir = nil
-    local src = "mouse"
-    local feltY = cuePos.Y - radius
-    if feltCache and feltCache.Parent then
-        local fs = feltCache.Size
-        feltY = feltCache.Position.Y + fs.Y * 0.5
-    end
-    local mouse = player:GetMouse()
-    local okRay, ray = pcall(function() return cam:ScreenPointToRay(mouse.X, mouse.Y) end)
-    if okRay and ray and math.abs(ray.Direction.Y) > 0.0001 then
-        local t = (feltY - ray.Origin.Y) / ray.Direction.Y
-        if t > 0 then
-            local aimPoint = ray.Origin + ray.Direction * t
-            local toAim = aimPoint - cuePos
-            local h = Vector3.new(toAim.X, 0, toAim.Z)
-            if h.Magnitude > 0.05 then dir = h.Unit end
-        end
-    end
+    local src = "garis game"
+    dir = readGameAimDir(cuePos, radius)
     if not dir then
-        dir = readGameAimDir(cuePos, radius)
-        src = "garis game"
+        local feltY = cuePos.Y - radius
+        if feltCache and feltCache.Parent then
+            local fs = feltCache.Size
+            feltY = feltCache.Position.Y + fs.Y * 0.5
+        end
+        local mouse = player:GetMouse()
+        local okRay, ray = pcall(function() return cam:ScreenPointToRay(mouse.X, mouse.Y) end)
+        if okRay and ray and math.abs(ray.Direction.Y) > 0.0001 then
+            local t = (feltY - ray.Origin.Y) / ray.Direction.Y
+            if t > 0 then
+                local aimPoint = ray.Origin + ray.Direction * t
+                local toAim = aimPoint - cuePos
+                local h = Vector3.new(toAim.X, 0, toAim.Z)
+                if h.Magnitude > 0.05 then
+                    dir = h.Unit
+                    src = "mouse"
+                end
+            end
+        end
     end
     if not dir then
         dir = readStickDir(cuePos, radius)
