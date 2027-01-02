@@ -231,8 +231,11 @@ end
 
 local function candidateFelt(part)
     if not part:IsA("BasePart") then return false end
+    if part.Transparency > 0.05 then return false end
     local sz = part.Size
-    if sz.X < 8 or sz.Z < 8 then return false end
+    local lo = math.min(sz.X, sz.Z)
+    local hi = math.max(sz.X, sz.Z)
+    if lo < 20 or hi > 120 then return false end
     return true
 end
 
@@ -261,6 +264,7 @@ local function refreshWorld(cue, radius)
     if (now - scanTime) < 0.6 then return end
     scanTime = now
     local nextBalls, nextParts, nextBeams, nextSticks = {}, {}, {}, {}
+    local feltCands = {}
     local bestFelt, bestDiff = nil, math.huge
     local dbg = {}
     local ok, descs = pcall(function() return Workspace:GetDescendants() end)
@@ -294,12 +298,8 @@ local function refreshWorld(cue, radius)
                 local inside = okLocal and localPos
                     and math.abs(localPos.X) <= (sz.X * 0.5 + 2)
                     and math.abs(localPos.Z) <= (sz.Z * 0.5 + 2)
-                if inside and top <= cuePos.Y + 0.5 and top >= cuePos.Y - 7 then
-                    local diff = math.abs(top - targetTop)
-                    if diff < bestDiff then
-                        bestDiff = diff
-                        bestFelt = d
-                    end
+                if inside and top <= cuePos.Y + 0.5 and top >= cuePos.Y - 10 then
+                    feltCands[#feltCands + 1] = d
                 end
             end
             if candidateStick(d) then
@@ -311,8 +311,35 @@ local function refreshWorld(cue, radius)
     aimPartCache = nextParts
     aimBeamCache = nextBeams
     stickCache = nextSticks
-    if bestFelt then feltCache = bestFelt end
-    if cuePos and cuePos.Y then feltCache = bestFelt end
+
+    -- Choose the felt: the part that contains the most table balls, then the
+    -- smallest area. This avoids floors and shadows that also sit under a ball.
+    if #feltCands > 0 then
+        local bestPart, bestContain, bestArea = nil, -1, math.huge
+        for i = 1, #feltCands do
+            local d = feltCands[i]
+            local sz = d.Size
+            local cf = d.CFrame
+            local contain = 0
+            for j = 1, #nextBalls do
+                local b = nextBalls[j]
+                if b.Parent then
+                    local okL, lp = pcall(function() return cf:PointToObjectSpace(b.Position) end)
+                    if okL and lp and math.abs(lp.X) <= sz.X * 0.5 and math.abs(lp.Z) <= sz.Z * 0.5 then
+                        contain = contain + 1
+                    end
+                end
+            end
+            local area = sz.X * sz.Z
+            if contain > bestContain or (contain == bestContain and area < bestArea) then
+                bestContain = contain
+                bestArea = area
+                bestPart = d
+            end
+        end
+        bestFelt = bestPart
+    end
+    feltCache = bestFelt
 
     -- Collect nearby info for one-shot debug output.
     local adbg, sdbg = {}, {}
@@ -441,6 +468,36 @@ local function pickCue()
             end
         end
     end
+    -- Primary: the white ball closest to the game's aim line start point.
+    local aimPts = {}
+    for i = 1, #aimBeamCache do
+        aimPts[#aimPts + 1] = aimBeamCache[i].a
+        aimPts[#aimPts + 1] = aimBeamCache[i].b
+    end
+    local ab, abDist = nil, math.huge
+    if #aimPts > 0 then
+        for i = 1, #ballCache do
+            local b = ballCache[i]
+            if b and b.Parent and isWhiteBall(b) then
+                local bp = b.Position
+                for k = 1, #aimPts do
+                    local e = aimPts[k]
+                    local dx = bp.X - e.X
+                    local dz = bp.Z - e.Z
+                    local d = math.sqrt(dx * dx + dz * dz)
+                    if d < abDist then
+                        abDist = d
+                        ab = b
+                    end
+                end
+            end
+        end
+    end
+    if ab and abDist <= 9 then
+        lastStick = nil
+        return ab
+    end
+
     local best, bestStick, bestDist = nil, nil, math.huge
     if #sticks > 0 then
         for i = 1, #ballCache do
