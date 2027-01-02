@@ -1,4 +1,4 @@
-﻿local env = (getgenv and getgenv()) or _G
+local env = (getgenv and getgenv()) or _G
 if type(env) ~= "table" then return end
 
 local nowClock = os.clock()
