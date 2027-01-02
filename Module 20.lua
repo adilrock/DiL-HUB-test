@@ -1050,11 +1050,6 @@ local function updateOverlay()
             local tdir = Vector3.new(sep.X, 0, sep.Z)
             if tdir.Magnitude > 0.02 then
                 tdir = tdir.Unit
-                local gameT = readObjectDir(hitBall)
-                if gameT then
-                    local along = gameT.X * tdir.X + gameT.Z * tdir.Z
-                    if along > 0.5 then tdir = gameT end
-                end
                 local tBalls = {}
                 for i = 1, #tableBalls do
                     if tableBalls[i] ~= hitBall then tBalls[#tBalls + 1] = tableBalls[i] end
